@@ -1,5 +1,5 @@
 ---
-description: "Modular rule files in .claude/rules/: path-scoped rules, glob patterns, sharing via symlinks, and five ready-to-use rule files. Read when a project needs coding standards beyond a minimal CLAUDE.md."
+description: "Modular rule files in .claude/rules/: path-scoped rules, glob patterns, sharing across projects (user-level rules vs symlinks), and five ready-to-use rule files. Read when a project needs coding standards beyond a minimal CLAUDE.md."
 read_when:
   - "team coding standards span multiple domains (style, testing, security, git)"
   - "CLAUDE.md is growing past ~60 lines and needs splitting"
@@ -15,7 +15,7 @@ claude_code_version: "2.1.303"
 
 Rules are markdown files in `.claude/rules/` that organize guidelines by topic. Rules **without** `paths` frontmatter load at launch with the same priority as `.claude/CLAUDE.md`. Rules **with** `paths` frontmatter load only when Claude works with matching files — this is the main tool for keeping always-on context small.
 
-All `.md` files under `.claude/rules/` are discovered recursively, so you can organize into subdirectories like `frontend/` or `backend/`.
+All `.md` files under `.claude/rules/` are discovered recursively, so you can organize into subdirectories like `frontend/` or `backend/`. Project rules are skipped when `project` is excluded from `--setting-sources` (2.1.211+).
 
 ## When to Use Rules vs CLAUDE.md vs Skills
 
@@ -41,7 +41,7 @@ paths:
 - Return proper HTTP status codes
 ```
 
-This rule only loads when Claude reads files matching those paths (not on every tool use). Glob patterns support brace expansion:
+A path-scoped rule loads when Claude uses the **Read, Write, or Edit** tool on a matching file, or views one with a single-file Bash command that counts as a read (`cat`, `head`, `tail`, `sed -n`, `grep`) — not on every tool use. (Write/Edit triggers since 2.1.288, Bash views since 2.1.293; before that only Read triggered them.) Matching also works through a symlinked checkout path. Glob patterns support brace expansion:
 
 ```yaml
 paths:
@@ -55,19 +55,23 @@ paths:
 | `src/**/*` | All files under `src/` |
 | `*.md` | Markdown files in the project root |
 
+Frontmatter facts: `paths` is the **only** field Claude Code reads (a YAML list or a comma-separated string); any other field is ignored. If the YAML doesn't parse, the frontmatter is ignored and the rule loads as unscoped — check with `claude --debug`. A rule's whole `paths` list shares a budget of 1,000 expanded patterns / 4 MiB (brace groups multiply); a `[` that isn't a bracket expression must be escaped (`photos \[2024/**`).
+
 ## Sharing Rules Across Projects
 
-Rules support **symlinks** (circular symlinks are detected and handled):
+**Default — user-level rules.** Personal rules in `~/.claude/rules/` apply to every project on your machine and load before project rules. Neither set overrides the other: if a user rule and a project rule conflict, Claude may follow either one, so keep them consistent. For team-shared standards, commit the rule files (or ship them as a [plugin](05-plugins.md)).
+
+**Escape hatch — symlinks.** `.claude/rules/` supports symlinks (circular links are handled), but a link whose target is **outside the working directory** is treated like an external import: the linked rules don't load until you approve external imports for the project (a one-time dialog at the start of an interactive session), and after approval **only rules without `paths` load** — path-scoped rules can't be shared this way. Links to network paths (`\\server\share`, `/net/...`) are never followed.
 
 ```bash
-# Share a rules directory across projects
+# Share a rules directory across projects (unscoped rules only, needs approval once per project)
 ln -s ~/shared-claude-rules .claude/rules/shared
 
 # Share a single rule file
 ln -s ~/company-standards/security.md .claude/rules/security.md
 ```
 
-User-level rules at `~/.claude/rules/` apply to every project automatically and load *before* project rules, giving project rules higher priority.
+`claudeMdExcludes` patterns match a symlinked rule by either its path under `.claude/rules/` or its link target (2.1.239+).
 
 ## Recommended Rule Files
 
@@ -135,11 +139,13 @@ User-level rules at `~/.claude/rules/` apply to every project automatically and 
 ```markdown
 # Agent Delegation Rules
 
-When to delegate to subagents:
-- Security review: ALWAYS delegate security-sensitive changes to the security-reviewer agent
-- Code review: Delegate completed features to code-reviewer before PR
-- Build errors: Delegate compilation failures to build-fixer agent
-- Planning: Use planner agent for features touching 3+ files
+When to delegate:
+- Security-sensitive changes: run /security-review before the PR, and the
+  security-reviewer agent for anything touching auth, payments, or secrets
+- Completed features: run /code-review (or the code-reviewer agent for
+  project-specific criteria) before opening a PR
+- Build or type errors: delegate to the build-fixer agent
+- Features touching 3+ files: plan first (plan mode or the planner agent)
 
 When NOT to delegate:
 - Simple single-file edits
@@ -147,7 +153,7 @@ When NOT to delegate:
 - Configuration changes
 ```
 
-Remember: rules shape behavior but don't enforce it. Pair a "never force-push" rule with a [hook](07-hooks.md) or a [permission deny rule](04-permissions.md) for actual enforcement.
+Remember: rules shape behavior but don't enforce it. Pair a "never force-push" rule with a [hook](07-hooks.md) or a [permission deny rule](04-permissions.md) for actual enforcement — and note that the auto-mode classifier reads your CLAUDE.md and rules too, so the same sentence steers both Claude and the classifier.
 
 ---
 
