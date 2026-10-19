@@ -1,7 +1,7 @@
-# Claude Code: Complete Configuration Guide (July 2026)
+# Claude Code: Complete Configuration Guide (October 2026)
 
 > A comprehensive, tech-stack-agnostic guide for configuring Claude Code from scratch — written to be **executed by a Claude agent** as well as read by humans (see [For Agents](#for-agents-self-configuration-procedure)).
-> Verified against official Anthropic documentation, the official changelog, and live package registries on **2026-10-19** (Claude Code **2.1.303**; default model is **Claude Sonnet 5** on Pro/Team Standard/Enterprise seats, **Opus 5** on Max/Team Premium/API accounts).
+> Verified against official Anthropic documentation, the official changelog, and live package registries on **2026-10-19** (Claude Code **2.1.303**; default model is **Claude Opus 5.5** on every plan and provider except Microsoft Foundry (Sonnet 4.5); **auto mode** is the built-in starting permission mode since 2.1.283).
 
 The guide is split into chapters. Each chapter's YAML frontmatter states what it covers, when to read it, and the version it was verified against. Machine-readable index: [`llms.txt`](llms.txt).
 
@@ -12,41 +12,42 @@ The guide is split into chapters. Each chapter's YAML frontmatter states what it
 | # | Chapter | What it covers | Read when |
 |---|---------|----------------|-----------|
 | 1 | [Architecture Overview & File Layout](chapters/01-architecture.md) | Extension layers, context costs, directory structure, loading precedence | **Always** — read first |
-| 2 | [CLAUDE.md & Memory](chapters/02-claude-md-memory.md) | Project memory, templates, imports, AGENTS.md, auto memory, `/init` | **Always** |
+| 2 | [CLAUDE.md & Memory](chapters/02-claude-md-memory.md) | Content rules, 2026-style templates, imports, native AGENTS.md support, auto memory, `/init`, `/doctor prompt-audit` | **Always** |
 | 3 | [Rules](chapters/03-rules.md) | Modular guidelines, path-scoped rules, symlink sharing, recommended rule files | Standards span several domains, or CLAUDE.md outgrows ~60 lines |
-| 4 | [Permissions, Modes & Sandboxing](chapters/04-permissions.md) | Rule syntax, deny/ask/allow, **plan mode**, auto mode, sandbox | **Always** — before installing anything |
+| 4 | [Permissions, Modes & Sandboxing](chapters/04-permissions.md) | Which mode a session starts in (**auto** by default), rule syntax and limits, `ask` checkpoints, plan mode, auto-mode classifier config, headless flags, workspace trust, sandbox | **Always** — before installing anything |
 
 **Phase 2: Core Tooling**
 
 | # | Chapter | What it covers | Read when |
 |---|---------|----------------|-----------|
-| 5 | [Plugins](chapters/05-plugins.md) | Official marketplace, LSP plugins, service integrations, community marketplaces, budget | Language has an LSP plugin, or team services have official plugins |
-| 6 | [MCP Servers](chapters/06-mcp.md) | Tool search (deferred loading), transports, scopes, verified server recommendations | External services needed beyond plugins (DBs, browsers, trackers) |
-| 7 | [Hooks](chapters/07-hooks.md) | All 30 lifecycle events, 5 hook types, ready-to-use configuration | **Always** — must-hold rules belong in hooks |
+| 5 | [Plugins](chapters/05-plugins.md) | Official marketplace, 13 LSP plugins, service integrations, `claude-code-setup`, community marketplaces, security, budget | Language has an LSP plugin, or team services have official plugins |
+| 6 | [MCP Servers](chapters/06-mcp.md) | Tool search (deferred loading), transports and the 2026-07-28 protocol, scopes, OAuth from the shell, timeouts, verified server recommendations | External services needed beyond plugins (DBs, browsers, trackers) |
+| 7 | [Hooks](chapters/07-hooks.md) | All 33 lifecycle events, 5 hook types, handler fields (`if`, `timeout`, `onFailure`, `async`), tested ready-to-use configuration | **Always** — must-hold rules belong in hooks |
 
 **Phase 3: Project-Specific Configuration**
 
 | # | Chapter | What it covers | Read when |
 |---|---------|----------------|-----------|
 | 8 | [Skills & Slash Commands](chapters/08-skills.md) | SKILL.md format, invocation control, arguments, bundled skills, community skills | Repeated procedures exist worth encoding as commands |
-| 9 | [Subagents](chapters/09-subagents.md) | Frontmatter reference, nesting, memory, worktree isolation, recommended agents | Delegatable roles fit (review, planning, build fixing) |
-| 10 | [Agent Teams, Workflows & Multi-Agent Networks](chapters/10-agent-teams-networks.md) | Agent teams, dynamic workflows / ultracode, background agents, Agent SDK, MCP & A2A interconnect | Multi-agent coordination or Agent SDK integration needed |
+| 9 | [Subagents](chapters/09-subagents.md) | Frontmatter reference, nesting and concurrency limits, model selection order, forks (`/subtask`), memory, worktree isolation, recommended agents | Delegatable roles fit (review, planning, build fixing) |
+| 10 | [Agent Teams, Workflows & Multi-Agent Networks](chapters/10-agent-teams-networks.md) | Agent teams, dynamic workflows / ultracode, background sessions, Agent SDK, MCP & A2A interconnect | Multi-agent coordination or Agent SDK integration needed |
 
 **Phase 4: Advanced Workflows**
 
 | # | Chapter | What it covers | Read when |
 |---|---------|----------------|-----------|
-| 11 | [Context Management](chapters/11-context-management.md) | Budgets, `/compact`, `/btw`, `/branch`, checkpoints | Long sessions, context pressure, or large codebases |
-| 12 | [Monorepos & Parallel Workflows](chapters/12-monorepo-parallel.md) | Hierarchical CLAUDE.md, `claudeMdExcludes`, native worktrees (`claude -w`), background sessions | Repo is a monorepo, or parallel sessions are used |
-| 13 | [Editors & CI/CD](chapters/13-editors-cicd.md) | IDE integrations, `claude-code-action@v1`, headless mode | Project has CI, or IDE integration is wanted |
-| 14 | [Vercel Integration](chapters/14-vercel.md) | Vercel agent skills, official MCP, deploy skill | Project deploys to Vercel |
-| 16 | [Project Documentation for Agents](chapters/16-project-documentation.md) | Layered docs structure, router index + read-when navigation, change→doc trigger map, maintenance automation (validator/drift/commit-gate hooks, `/update-docs` skill, scheduled doc-sync) | Project knowledge outgrows CLAUDE.md, or docs drift from the code |
+| 11 | [Context Management](chapters/11-context-management.md) | Budgets, what survives compaction, `/compact`, `/autocompact`, idle compaction, `/btw`, `/branch`, checkpoints | Long sessions, context pressure, or large codebases |
+| 12 | [Monorepos & Parallel Workflows](chapters/12-monorepo-parallel.md) | Hierarchical CLAUDE.md, `claudeMdExcludes`, native worktrees (`claude -w`), background sessions on this machine (`claude --bg`, `claude agents`) | Repo is a monorepo, or several sessions run in parallel on one machine |
+| 13 | [Editors & CI/CD](chapters/13-editors-cicd.md) | IDE integrations, `claude-code-action@v1` (official workflows), the Code Review product, GitLab CI/CD, headless `claude -p --bare` | Project has CI (GitHub Actions, GitLab), IDE integration is wanted, or Claude runs unattended in scripts |
+| 14 | [Vercel Integration](chapters/14-vercel.md) | Official Vercel plugin, official MCP server, Vercel agent skills, deploy skill | Project deploys to Vercel |
+| 16 | [Project Documentation for Agents](chapters/16-project-documentation.md) | Layered docs structure, router index + read-when navigation, change→doc trigger map, `REVIEW.md`, maintenance automation (validator/drift/commit-gate hooks, `/update-docs` skill, Routine doc-sync) | Project knowledge outgrows CLAUDE.md, or docs drift from the code |
+| 17 | [Cloud Sessions, Routines & Cross-Session Messaging](chapters/17-cloud-sessions-routines.md) | Cloud sessions (`claude --cloud`, Projects, auto-fix PRs), what a cloud VM gets from your setup, Routines and other schedules, cross-session messaging, channels, self-hosted environments | Work must run unattended, on a schedule, or in the cloud; or sessions must coordinate across machines |
 
 **Reference**
 
 | # | Chapter | What it covers | Read when |
 |---|---------|----------------|-----------|
-| 15 | [Reference](chapters/15-reference.md) | Keyboard shortcuts, built-in commands, CLI flags, model configuration, troubleshooting | Looking up a command/flag/shortcut/model, or troubleshooting |
+| 15 | [Reference](chapters/15-reference.md) | Keyboard shortcuts, built-in commands, CLI flags, model aliases and defaults, effort and fast mode, troubleshooting | Looking up a command/flag/shortcut/model, or troubleshooting |
 
 ---
 
@@ -66,8 +67,10 @@ mkdir -p ~/.claude/skills/self-configure && curl -s https://raw.githubuserconten
 2. Read the core chapters in order: [1](chapters/01-architecture.md), [2](chapters/02-claude-md-memory.md), [4](chapters/04-permissions.md), [7](chapters/07-hooks.md). Read the others only when their **Read when** condition (TOC above, or chapter frontmatter) matches the project.
 3. Apply configuration in chapter order: CLAUDE.md → permissions → plugins/MCP → hooks → skills/subagents. Use the chapter templates verbatim; adapt only project-specific values (commands, paths, branch names), and omit template sections that don't apply to the project type (a docs-only repo has no test or typecheck commands).
 4. Rules that must always hold (formatting, protected files, protected branches) go into hooks, not CLAUDE.md prose — hooks are enforced, prose is advisory.
-5. Verify what is checkable immediately: settings files parse as valid JSON, hook commands exit correctly when fed sample stdin (test both the pass and the block path), referenced scripts exist, templates landed where intended. Then ask the user to confirm in a **fresh session** — `/memory` (CLAUDE.md loaded), `/permissions` (rules registered, correct source file), `/hooks` (hooks registered), `/context` (nothing oversized) — because these commands reflect config loaded at session start, so the configuring session cannot observe its own output with them.
-6. Expect harness guardrails: in auto or managed permission modes, writing settings files that grant `allow` rules, and pushing to protected branches, may be blocked by the permission classifier for user review. This is expected — present the proposed content to the user and continue after approval; do not retry the blocked call unchanged.
+5. Verify what is checkable immediately: settings files parse as valid JSON, hook commands exit correctly when fed sample stdin (test both the pass and the block path), referenced scripts exist, templates landed where intended. Then ask the user to confirm in a **fresh session** — `/context` (Memory files section lists the CLAUDE.md and rules actually loaded; nothing oversized), `/permissions` (rules registered, correct source file), `/hooks` (hooks registered) — because these commands reflect config loaded at session start, so the configuring session cannot observe its own output with them. `/doctor` (and `/doctor prompt-audit`, 2.1.283+) reviews the result for derivable content and outdated prompting patterns.
+6. Expect harness guardrails: sessions start in **auto mode** by default (2.1.283+), where a classifier **blocks** risky actions instead of prompting — writing settings files that grant `allow` rules, and pushing to protected branches, are typically blocked for user review. This is expected — present the proposed content to the user and continue after approval; do not retry the blocked call unchanged.
+
+**Overlap with the official `claude-code-setup` plugin:** it analyzes a codebase and recommends hooks, skills, MCP servers, and subagents ([Ch. 5](chapters/05-plugins.md)). Running it first is a fine baseline; this guide additionally covers permission policy, CLAUDE.md content rules, documentation structure, and fresh-session verification.
 
 **Boundaries:**
 
@@ -92,58 +95,36 @@ mkdir -p ~/.claude/skills/self-configure && curl -s https://raw.githubuserconten
 2. Set permissions in `.claude/settings.json`; run `/fewer-permission-prompts` after a few sessions → [Ch. 4](chapters/04-permissions.md)
 3. Install your language's LSP plugin: `/plugin install typescript-lsp@claude-plugins-official` → [Ch. 5](chapters/05-plugins.md)
 4. Add the auto-format + branch-protection hooks → [Ch. 7](chapters/07-hooks.md)
-5. Learn three habits: **plan mode** (`Shift+Tab`) before non-trivial changes, `/code-review` before PRs, `/rewind` instead of fighting a broken state → [Ch. 4](chapters/04-permissions.md), [Ch. 8](chapters/08-skills.md), [Ch. 11](chapters/11-context-management.md)
+5. Learn four habits: **give Claude a way to verify its work** (a check in the prompt, a `/goal` condition, or a Stop hook — the official best-practices page opens with this), **plan mode** (`Shift+Tab`) when the change spans files or the approach is unclear ("if you could describe the diff in one sentence, skip the plan"), `/code-review` before PRs, `/rewind` instead of fighting a broken state → [Ch. 4](chapters/04-permissions.md), [Ch. 7](chapters/07-hooks.md), [Ch. 8](chapters/08-skills.md), [Ch. 11](chapters/11-context-management.md)
 
-## What's New in the July 28, 2026 Update (2.1.203–2.1.220)
+## What's New in the October 19, 2026 Update (2.1.221–2.1.303)
 
-Re-verified against the official changelog and current docs on 2026-07-28. Meaningful changes:
-
-| Area | Change | See |
-|------|--------|-----|
-| **Claude Opus 5** | `opus` now resolves to **Opus 5** (`claude-opus-5`, 2.1.219): 1M context, fast mode support. Default model for Max/Team Premium/API accounts and on Claude Platform on AWS / Bedrock / Google Agent Platform | [Ch. 15](chapters/15-reference.md#model-configuration) |
-| **`/fork` → background session** | Since 2.1.212 `/fork` copies the conversation into an independent **background session**; the in-session subagent hand-off is now **`/subtask`**; `/branch` remains the in-session fork | [Ch. 15](chapters/15-reference.md), [Ch. 12](chapters/12-monorepo-parallel.md) |
-| **Subagent limits** | Nesting defaults to **3 levels** (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, 2.1.217+; was a fixed 5 levels through 2.1.216); new caps: 200 spawns/session (2.1.212), 20 concurrent (2.1.217) | [Ch. 9](chapters/09-subagents.md) |
-| **Workflow size default** | Dynamic workflow size guideline defaults to **`medium`** (<15 agents) since 2.1.219 (was `unrestricted`); settable via the `workflowSizeGuideline` settings key | [Ch. 10](chapters/10-agent-teams-networks.md) |
-| **Permissions (2.1.214)** | Single-segment `Edit(dir/**)` **allow** rules now match only `<cwd>/dir` (use `**/dir/**` for any depth; deny/ask keep any-depth match); commands >10,000 chars always prompt | [Ch. 4](chapters/04-permissions.md) |
-| **Auto mode GA on all major providers** | No `CLAUDE_CODE_ENABLE_AUTO_MODE` opt-in needed since 2.1.207 (Bedrock, Agent Platform, Foundry); no longer a research preview; new `claude auto-mode reset` | [Ch. 4](chapters/04-permissions.md) |
-| **Sandbox settings** | `sandbox.filesystem.disabled` (2.1.216), `sandbox.network.strictAllowlist` (2.1.219) | [Ch. 4](chapters/04-permissions.md) |
-| **Skills** | `context: fork` skills run in the **background by default** (2.1.218, opt out with `background: false`); boolean frontmatter accepts `yes/no/on/off/1/0`; `/verify`, `/code-review`, `/deep-research` are no longer auto-invoked by Claude (2.1.215/2.1.218) | [Ch. 8](chapters/08-skills.md) |
-| **Hooks** | `SessionStart` gained the `fork` matcher (2.1.214); new `DirectoryAdded` event after `/add-dir` (2.1.219) | [Ch. 7](chapters/07-hooks.md) |
-| **MCP** | Tool calls >2 min auto-background (`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`, 2.1.212); `/mcp` / `claude mcp list` show HTTP status on connection failures (2.1.219) | [Ch. 6](chapters/06-mcp.md) |
-| **Worktree approvals** | "Always allow" grants save at the repository root and persist across worktrees (2.1.211) | [Ch. 4](chapters/04-permissions.md) |
-| **`/doctor` = full checkup** | Diagnoses **and fixes** setup issues; alias `/checkup` (2.1.205); also new: screen-reader mode (`--ax-screen-reader`, 2.1.208) | [Ch. 15](chapters/15-reference.md) |
-
-## What's New Since the May 2026 Revision
-
-This revision was produced by re-verifying every claim against official sources (July 3–7, 2026). Meaningful changes:
+Re-verified every chapter against the official docs, the changelog (70 releases), live registries, and Anthropic's 2026 guidance posts. Five defaults that a self-configuring agent acts on had flipped since July; four shipped samples were broken. The meaningful changes:
 
 | Area | Change | See |
 |------|--------|-----|
-| **Default model** | Claude Sonnet 5 became the default in 2.1.197 (native 1M-token context window); the default is account-dependent — now **Opus 5** on Max/Team Premium/API (2.1.219). Fable 5 available via `/model fable`; new `best` alias | [Ch. 15](chapters/15-reference.md#model-configuration) |
-| **MCP tool search** | MCP tool definitions are deferred by default — old "keep 5–10 servers max / 80 tools" budget advice is obsolete | [Ch. 6](chapters/06-mcp.md) |
-| **Subagents** | Run in **background by default** (2.1.198); nesting now defaults to 3 levels with new session caps — see the July 28 update below; `/agents` wizard removed; field is `permissionMode` (camelCase); many new frontmatter fields | [Ch. 9](chapters/09-subagents.md) |
-| **Agent teams** | Simplified implicit-team model (2.1.178) — no TeamCreate/TeamDelete; still experimental behind `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | [Ch. 10](chapters/10-agent-teams-networks.md) |
-| **Dynamic workflows** | New in 2.1.154: `ultracode`, `/workflows`, `/deep-research`, saved workflows in `.claude/workflows/` | [Ch. 10](chapters/10-agent-teams-networks.md) |
-| **Commands renamed** | `/simplify` → `/code-review` for bug review (2.1.147; `/simplify` reintroduced as cleanup-only in 2.1.154); `/checkpoints` removed (use `/rewind`); `/fork` semantics changed again in 2.1.212 — see the July 28 update below | [Ch. 15](chapters/15-reference.md) |
-| **New commands** | `/cd`, `/usage` (`/cost`,`/stats`), `/plan`, `/effort` (incl. `ultracode`), `/fast`, `/recap`, `/btw`, `/teleport`, `/reload-skills`, `/install-github-app` | [Ch. 15](chapters/15-reference.md) |
-| **Permissions** | `Tool(param:value)` parameter-matching rules (2.1.178); tool-name glob deny rules (2.1.166); documented wrapper-stripping and compound-command semantics | [Ch. 4](chapters/04-permissions.md) |
-| **Worktrees & background agents** | Native `claude -w` worktrees; `claude agents` dashboard; background agents auto-commit/push/draft-PR (2.1.198) | [Ch. 12](chapters/12-monorepo-parallel.md) |
-| **Hooks** | Event list grew to ~30 (`UserPromptExpansion`, `PermissionDenied`, `PostToolBatch`, `TaskCreated`, `CwdChanged`, `FileChanged`, …); fifth hook type `mcp_tool`; `$CLAUDE_PROJECT_DIR` now officially documented | [Ch. 7](chapters/07-hooks.md) |
-| **Skills** | Named arguments, `$ARGUMENTS[N]`, dynamic context injection (`` !`cmd` ``), skill stacking (2.1.199), `disallowed-tools`; clarified that `allowed-tools` *pre-approves* rather than restricts | [Ch. 8](chapters/08-skills.md) |
-| **GitHub Actions** | Official path is `anthropics/claude-code-action@v1` + `/install-github-app` (raw `claude -p` piping demoted to simple cases) | [Ch. 13](chapters/13-editors-cicd.md) |
-| **Workflow size (2.1.202)** | New **Dynamic workflow size** setting in `/config` — advisory agent-count guideline (`unrestricted`/`small`/`medium`/`large`) for the scripts Claude writes | [Ch. 10](chapters/10-agent-teams-networks.md) |
-| **`/review` (2.1.202)** | `/review <pr>` is single-pass again; multi-agent PR review is `/code-review <level> <PR#>` | [Ch. 15](chapters/15-reference.md) |
+| **Claude 5.5 family** | `opus` → **Opus 5.5** (2.1.280), `sonnet` → Sonnet 5.5 (2.1.284), `haiku` → Haiku 5.5 (2.1.293), `fable`/`best` → Fable 5.1 (2.1.257), all with 1M context; **Opus 5.5 is the default on every plan and provider** except Microsoft Foundry (Sonnet 4.5). Effort defaults to `medium` on 5.5 models; `ultracode` is now an on/off toggle | [Ch. 15](chapters/15-reference.md#model-configuration) |
+| **Auto mode is the starting mode** | On every plan and provider since 2.1.283 (Pro/Max/Team since 2.1.228). Broad allow rules (`Bash(*)`, `Agent`, package-manager `run`) are suspended in auto mode; the official human checkpoint is `permissions.ask` on `git push` / `gh pr create` — added to the template. New `--permission-prompts none`, `--restricted`, `blockReadsOutsideWorkingDirectories`, server-side classifier | [Ch. 4](chapters/04-permissions.md) |
+| **AGENTS.md read natively** | With no CLAUDE.md, Claude Code reads AGENTS.md (2.1.277; all providers 2.1.281); modes via `/config` → Project instructions. Import/symlink workarounds are now fallbacks only | [Ch. 2](chapters/02-claude-md-memory.md) |
+| **CLAUDE.md guidance** | Templates rewritten per Anthropic's 2026 posts: lightweight, gotchas over exhaustive rules, define "done" and when to stop, reference a verification skill, no "think hard" lines; `/doctor prompt-audit` (2.1.283) audits instructions for old-model patterns | [Ch. 2](chapters/02-claude-md-memory.md) |
+| **Rules load on write/edit** | Path-scoped rules and nested CLAUDE.md now load on Read, Write, Edit, and Bash single-file views (2.1.288/2.1.293); out-of-tree symlinked rules need approval and path-scoped ones never load that way | [Ch. 3](chapters/03-rules.md), [Ch. 1](chapters/01-architecture.md) |
+| **Hooks** | 33 events (`PreModelSwitch`/`PostModelSwitch`, 2.1.251); handler fields `if`, `timeout`, `onFailure: "block"` (2.1.295), `async`, exec form; branch-protection sample now reads the stdin `cwd` (the old one blocked commits on feature branches inside worktrees); prompt/agent samples use the real `{ok, reason}` schema; chat webhooks via `command`, not `http` | [Ch. 7](chapters/07-hooks.md) |
+| **Subagents** | Model order is per-spawn → frontmatter → `CLAUDE_CODE_SUBAGENT_MODEL` (a default since 2.1.251; `_FORCE=1` to override); the 200-per-session cap is gone (2.1.224); forks on by default everywhere (2.1.302); `omitClaudeMd`, `autoCompactWindow`, `effort` | [Ch. 9](chapters/09-subagents.md) |
+| **MCP** | Protocol 2026-07-28 / v2 runtime by default; per-server `timeout` (not `request_timeout_ms`); `claude mcp login`; `mcp__<server>__*` exact matching (2.1.299); Haiku 4.5+ supports tool search; prefer official `context7`/`playwright` plugins and CLI tools over hand-added servers | [Ch. 6](chapters/06-mcp.md) |
+| **Plugins** | 13 LSP plugins (`liquid-lsp`), corrected binaries; `/reload-plugins` mostly unnecessary; new official `claude-code-setup`, `claude-security`; claude.ai skill/plugin sync; mods (2.1.287) widen the security note | [Ch. 5](chapters/05-plugins.md) |
+| **Skills** | `/review` is an alias of `/code-review` (2.1.223); `/verify` now runs the app and a project skill named `verify` auto-runs before commits (2.1.286); new frontmatter fields; `/skill-doctor`, `/skills`; Agent Skills portability note | [Ch. 8](chapters/08-skills.md) |
+| **Workflows & teams** | Size guideline `medium` = <10 agents, Pro defaults to `small` (2.1.271); workflow subagents follow normal permission rules; A2A v1.0.1 under the Agentic AI Foundation, still no native support | [Ch. 10](chapters/10-agent-teams-networks.md) |
+| **New Ch. 17** | Cloud sessions (`claude --cloud`, Projects, `/autofix-pr`), what a cloud VM gets from your repo, Routines (`/schedule`) and Desktop scheduled tasks, cross-session messaging (on by default, 2.1.224+), channels | [Ch. 17](chapters/17-cloud-sessions-routines.md) |
+| **Context** | Idle compaction (2.1.299), `/autocompact`, what survives compaction (plan file, invoked skill bodies, auto memory), `/rewind` summarize options | [Ch. 11](chapters/11-context-management.md) |
+| **CI** | GitHub Actions samples replaced with the official workflows (`permissions:`, `--comment` + inline-comment tool allowlist); `-p` may start in auto mode (2.1.285); `--bare` reads no OAuth credentials (2.1.286); Code Review product vs. the action | [Ch. 13](chapters/13-editors-cicd.md) |
+| **Vercel** | The marketplace `vercel` plugin is `vercel/vercel-plugin` (33 skills, `/vercel-plugin:*`); agent-skills directory names corrected | [Ch. 14](chapters/14-vercel.md) |
+| **Dropped as unverifiable** | VS Code multi-root note, `rm -rf ~/.claude/plugins/cache` recipe, `/clear` aliases, `add-skill` deprecation, Vercel "docs tools work without auth", third-party star counts (replaced by "active as of October 2026") | — |
 
-### Corrections to the previous revision (verified against live registries)
+Process change: every edit in this revision is backed by a verbatim quote from a dated docs snapshot or the changelog, hook samples are executed against pass/block fixtures, and GitHub Actions samples are checked against `action.yml` — see the [`verify-guide` skill](.claude/skills/verify-guide/SKILL.md).
 
-- ❌ `@anthropic/mcp-server-playwright` does not exist → ✅ use **`@playwright/mcp`** (Microsoft).
-- ❌ `@modelcontextprotocol/server-postgres` is deprecated & archived (May 2025) → ✅ use vendor MCPs/plugins.
-- ❌ npm `@modelcontextprotocol/server-fetch` does not exist → ✅ the fetch server is Python: `uvx mcp-server-fetch`.
-- ❌ settings key `disabledMcpServers` → ✅ documented key is **`disabledMcpjsonServers`** (plus `enabledMcpjsonServers`, managed `deniedMcpServers`).
-- ❌ `\ide` → ✅ `/ide`. Several keyboard-shortcut fixes (`Shift+Tab` mode cycling, `Ctrl+O` transcript viewer, `Esc Esc` rewind semantics) — see [Ch. 15](chapters/15-reference.md).
-- Repo renames: `affaan-m/everything-claude-code` → **`affaan-m/ECC`**; `ruvnet/claude-flow` → **`ruvnet/ruflo`**.
-- Vercel MCP is no longer read-only: it manages teams/projects/deployments via OAuth at `https://mcp.vercel.com`.
-- ❌ Earlier revisions' blocking-hook templates (Ch. 7) piped stdin into `{ …; exit 2; } || true`, which swallowed the exit code — the file/branch-protection hooks printed `BLOCKED` but never blocked → ✅ capture stdin via command substitution and `exit 2` at top level. Found 2026-07-07 by executing the guide's own self-configuration procedure.
+### Earlier revisions (July 2026 and before)
+
+July 3–28, 2026 (2.1.201–2.1.220): chapter split, tool search made MCP budgets obsolete, `/fork`/`/branch`/`/subtask` naming settled, auto mode GA on all providers, dynamic workflows and `ultracode`, `claude -w` worktrees, `claude-code-action@v1`. Corrections made then and still in force: `@playwright/mcp` (not `@anthropic/mcp-server-playwright`), `uvx mcp-server-fetch` (no npm fetch server), `@modelcontextprotocol/server-postgres` archived, settings key `disabledMcpjsonServers`, renamed repos `affaan-m/ECC` and `ruvnet/ruflo`, and the blocking-hook shell pattern (`exit 2` at top level, never inside a piped group). Full history: `git log`.
 
 ## Sources
 
@@ -154,4 +135,4 @@ Every chapter ends with links to the official documentation pages it was verifie
 - [Official plugin catalog](https://claude.com/plugins) · [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) · [anthropics/skills](https://github.com/anthropics/skills)
 - [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) · [claude-code-action](https://github.com/anthropics/claude-code-action)
 
-Third-party claims (packages, marketplaces, community repos) were checked against live npm/PyPI/GitHub state on 2026-07-04; each carries its source link in place. When this guide and the official docs disagree, trust the docs — and please file an issue here.
+Third-party claims (packages, marketplaces, community repos) were checked against live npm/PyPI/GitHub state on 2026-10-19; each carries its source link in place. Anthropic's 2026 guidance posts (claude.dev/blog) are cited as guidance, never as behavior. When this guide and the official docs disagree, trust the docs — and please file an issue here.

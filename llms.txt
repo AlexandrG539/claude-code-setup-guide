@@ -8,9 +8,9 @@ Procedure and boundaries for agents: see "For Agents: Self-Configuration Procedu
 
 - [README — index, agent procedure, boundaries, what's new](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/README.md): start here; routing table and self-configuration procedure
 - [Ch. 1 Architecture & File Layout](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/01-architecture.md): extension layers, directory structure, loading precedence — read first
-- [Ch. 2 CLAUDE.md & Memory](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/02-claude-md-memory.md): content rules, templates, imports, AGENTS.md, auto memory
-- [Ch. 4 Permissions, Modes & Sandboxing](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/04-permissions.md): allow/ask/deny syntax, permission modes, sandbox — set before installing anything
-- [Ch. 7 Hooks](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/07-hooks.md): ~30 lifecycle events, ready-to-use config — must-hold rules belong in hooks
+- [Ch. 2 CLAUDE.md & Memory](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/02-claude-md-memory.md): content rules, templates, imports, native AGENTS.md support, auto memory, /doctor prompt-audit
+- [Ch. 4 Permissions, Modes & Sandboxing](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/04-permissions.md): which mode a session starts in (auto by default), allow/ask/deny syntax and limits, ask checkpoints, auto-mode classifier config, headless flags, sandbox — set before installing anything
+- [Ch. 7 Hooks](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/07-hooks.md): 33 lifecycle events, handler fields, tested ready-to-use config — must-hold rules belong in hooks
 
 ## Conditional (read when the condition matches)
 
@@ -21,10 +21,11 @@ Procedure and boundaries for agents: see "For Agents: Self-Configuration Procedu
 - [Ch. 9 Subagents](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/09-subagents.md): when delegatable roles fit (review, planning, build fixing)
 - [Ch. 10 Agent Teams, Workflows & Networks](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/10-agent-teams-networks.md): when multi-agent coordination or Agent SDK integration is needed
 - [Ch. 11 Context Management](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/11-context-management.md): when sessions run long or the codebase is large
-- [Ch. 12 Monorepos & Parallel Workflows](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/12-monorepo-parallel.md): when the repo is a monorepo or parallel sessions are used
-- [Ch. 13 Editors & CI/CD](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/13-editors-cicd.md): when the project has CI or IDE integration is wanted
+- [Ch. 12 Monorepos & Parallel Workflows](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/12-monorepo-parallel.md): when the repo is a monorepo or several sessions run in parallel on one machine (worktrees, background sessions)
+- [Ch. 13 Editors & CI/CD](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/13-editors-cicd.md): when the project has CI (GitHub Actions, GitLab), IDE integration is wanted, or Claude runs unattended in scripts (claude -p --bare)
 - [Ch. 14 Vercel Integration](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/14-vercel.md): only when the project deploys to Vercel
 - [Ch. 16 Project Documentation for Agents](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/16-project-documentation.md): when project knowledge outgrows CLAUDE.md, docs drift from the code, or a doc-maintenance workflow is needed
+- [Ch. 17 Cloud Sessions, Routines & Cross-Session Messaging](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/17-cloud-sessions-routines.md): when work must run unattended, on a schedule, or in the cloud, or when sessions must coordinate across machines (cross-session messaging, channels)
 
 ## Reference
 
