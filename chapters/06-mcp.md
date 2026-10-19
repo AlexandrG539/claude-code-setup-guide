@@ -34,7 +34,7 @@ Configuration (env var `ENABLE_TOOL_SEARCH` or settings `env`):
 | `auto` / `auto:N` | Load upfront while definitions fit within 10% (or N%) of the context window; defer everything once they exceed it |
 | `false` | Load everything upfront (old behavior) |
 
-Tool search works on Opus 4, Sonnet 4, **Haiku 4.5** and all later models. Per-server knobs: `"alwaysLoad": true` for a server whose tools Claude needs every turn (startup then waits up to 5 s for it); `"alwaysLoad": false` (2.1.287+) keeps even author-marked tools deferred. Claude sees server instructions and upfront-loaded tool descriptions only up to 4,096 characters, and deferred tool descriptions up to 16,384 (2.1.296+; before that the single cap was 2,048) — put the searchable words first; `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` replaces both limits (2.1.280+).
+Tool search works on Opus 4, Sonnet 4, **Haiku 4.5** and all later models. Per-server knobs: `"alwaysLoad": true` for a server whose tools Claude needs every turn (startup then waits up to 5 s for it); `"alwaysLoad": false` (2.1.287+) keeps even author-marked tools deferred. Claude sees server instructions and upfront-loaded tool descriptions only up to 4,096 characters, and deferred tool descriptions up to 16,384 (split caps since 2.1.295; the shorter one was 2,048 before 2.1.296) — put the searchable words first; `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` replaces both limits (2.1.280+).
 
 ## Adding Servers
 
@@ -57,7 +57,7 @@ claude mcp remove <name>
 claude mcp login <name> [--no-browser]   # run a server's OAuth flow from the shell (needed before -p/SDK runs)
 ```
 
-Inside a session: `/mcp` shows status, tool counts, and handles **OAuth authentication**; `/mcp enable|disable <server>|all` toggles connections; `/mcp reconnect <server>` or `/mcp reconnect all` (2.1.284+) fixes dropped or unauthenticated servers. Remote servers that drop mid-session are retried 5 times with exponential backoff from 1 s (headless runs keep retrying for ~30 min); a failed first connection is retried 3 times; stdio servers are not reconnected. SSE transport is deprecated — prefer HTTP (an `http` entry falls back to a server that only speaks legacy HTTP+SSE, 2.1.265+). When a server fails to connect, `/mcp` and `claude mcp list` show the HTTP status and error text.
+Inside a session: `/mcp` shows status, tool counts, and handles **OAuth authentication**; `/mcp enable|disable <server>|all` toggles connections; `/mcp reconnect <server>` or `/mcp reconnect all` (2.1.284+) fixes dropped or unauthenticated servers. Remote servers that drop mid-session are retried 5 times with exponential backoff from 1 s (headless runs keep retrying for ~30 min); a first connection that fails with a transient HTTP/SSE error is retried 3 times (not auth errors, 404s, or WebSocket servers); stdio servers are not reconnected. SSE transport is deprecated — prefer HTTP (an `http` entry falls back to a server that only speaks legacy HTTP+SSE, 2.1.265+). When a server fails to connect, `/mcp` and `claude mcp list` show the HTTP status and error text.
 
 **Protocol version.** Claude Code negotiates MCP protocol revision **2026-07-28** by default (v2 client runtime; since 2.1.232 on installs that fetch feature flags, 2.1.274 on Bedrock/Vertex/Foundry/telemetry-off installs, 2.1.292 for stdio servers). Opt out per install with `MCP_PROTOCOL_NEGOTIATION=legacy` or `MCP_SDK_GENERATION=v1`. The 2026-07-28 spec removes protocol-level sessions and the `initialize` handshake and deprecates Roots, Sampling, Logging, the HTTP+SSE transport, and OAuth Dynamic Client Registration (12-month window) — relevant if you maintain your own server.
 
@@ -105,9 +105,9 @@ Most platforms ship official remote MCPs with OAuth (Vercel — see [Chapter 14]
 
 ## Context & Hygiene Rules
 
-1. Tool search makes idle servers cheap, but **connected servers still cost something** (names + instructions) and add attack surface — remove servers you don't use: `claude mcp remove` or `/mcp disable`. `/doctor` lists unused servers and plugins against their context cost.
+1. Tool search makes idle servers cheap, but **connected servers still cost something** (names + instructions) and add attack surface — remove servers you don't use: `claude mcp remove` or `/mcp disable`. `/doctor` lists servers and plugins that went unused and recommends disabling them.
 2. Reject unneeded `.mcp.json` servers from repos you clone: the settings keys are `enabledMcpjsonServers` / `disabledMcpjsonServers` (`disabledMcpServers` in `~/.claude.json` is the `/mcp` toggle state, not a setting to edit).
-3. Check real costs with `/mcp` (tool counts) and `/usage` (per-server token breakdown).
+3. Check real costs with `/mcp` (tool counts) and `/usage` (each server's share of usage).
 4. Prefer CLI tools and native tools (Glob, Grep, Read, `gh`, Explore subagent) when they cover the job — faster and cheaper than MCP round-trips.
 5. Permission rules name a server exactly: `mcp__<server>__*` (since 2.1.299 `mcp__a` no longer also matches a server `a__b`); plugin-bundled servers are `mcp__plugin_<plugin>_<server>__*`.
 6. Security: MCP servers act with *your* credentials. Only connect servers you trust; watch for prompt-injection via tool results (pair risky servers with permission `ask` rules or the sandbox).

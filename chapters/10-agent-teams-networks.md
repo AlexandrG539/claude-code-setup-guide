@@ -49,13 +49,13 @@ Spawn three teammates to review PR #142:
 Have them each review and report findings.
 ```
 
-There is no setup step: a session has one implicit team; teammates are spawned directly from your prompt (ignore pre-June-2026 tutorials that use `TeamCreate`/`TeamDelete`).
+There is no setup step: a session has one implicit team; teammates are spawned directly from your prompt (tutorials that use `TeamCreate`/`TeamDelete` predate 2.1.178, which removed them).
 
 ### What you can do
 
 - **Talk to any teammate directly** — arrow keys in the agent panel → Enter opens its transcript; type to message it; `x` stops it. Default display is **in-process**; split panes need tmux or iTerm2 (`teammateMode` setting / `--teammate-mode auto|tmux|iterm2`, an experimental flag absent from `--help`).
 - **Plan before implementing:** put the **lead** in plan mode first, then ask for the teammate — it works read-only until its plan is ready. Claude Code then approves the plan in the lead's session automatically (no review by you); the teammate's edits and commands still go through normal permission prompts.
-- **Reuse subagent definitions as roles:** "Spawn a teammate using the security-reviewer agent type…" — the definition's `tools`, `model`, `disallowedTools`, `effort`, and body apply; its `skills` never do, and `mcpServers` only in split-pane mode.
+- **Reuse subagent definitions as roles:** "Spawn a teammate using the security-reviewer agent type…" — the definition's `tools` and `model` always apply; `disallowedTools`, `effort`, and `autoCompactWindow` apply to in-process teammates only; the body is appended to an in-process teammate's prompt and replaces it in split-pane mode; `skills` never apply, and `mcpServers` only in split-pane mode.
 - **Models:** the spawn prompt's model → the definition's `model` → `CLAUDE_CODE_SUBAGENT_MODEL` → the lead's model (`teammateDefaultModel` was removed in 2.1.234).
 - **Quality gates via hooks:** `TeammateIdle` (exit 2 = send feedback, keep it working), `TaskCreated` / `TaskCompleted` (exit 2 = block) — see [Chapter 7](07-hooks.md).
 - **Shut down gracefully:** "Ask the researcher teammate to shut down."
@@ -80,14 +80,14 @@ A **workflow** is a JavaScript script that orchestrates subagents at scale — C
 
 **Trigger:**
 
-- Include the keyword `ultracode` in a prompt you type (or just say "use a workflow"). The keyword is ignored in `-p` prompts, SDK messages, scheduled tasks, and relayed webhook/PR text (2.1.210+).
+- Include the keyword `ultracode` in a prompt you type (or just say "use a workflow"). The keyword is ignored in `-p` prompts, SDK messages not stamped as human (`origin: {kind: "human"}`), scheduled tasks, and relayed webhook/PR text (2.1.210+).
   ```text
   ultracode: audit every API endpoint under src/routes/ for missing auth checks
   ```
 - `/effort ultracode` — a session **setting** (Tab toggles it in the `/effort` slider; `/effort ultracode off` turns it off) that makes Claude plan a workflow for *every* substantive task, at whatever effort level the session runs (2.1.284+; it no longer forces xhigh — `claude --effort ultracode` at launch still sets xhigh). The `ultracode` settings key makes it persistent.
 - Run the bundled `/deep-research <question>` workflow — fan-out searches, source cross-checking with adversarial verification, cited report (manual invocation only).
 
-**Official pattern catalogue** (official guidance, blog, June 2026): *classify-and-act*, *fan-out-and-synthesize*, *adversarial verification*, *generate-and-filter*, and *tournament* — name the pattern in your prompt when you want a specific shape.
+**Official pattern catalogue** (official guidance, blog, June 2026): *classify-and-act*, *fan-out-and-synthesize*, *adversarial verification*, *generate-and-filter*, *tournament*, and *loop-until-done* — name the pattern in your prompt when you want a specific shape.
 
 **Monitor:** `/workflows` — phases, per-agent token counts, pause/resume (`p`), stop (`x`), restart an agent (`r`), drill into any agent. Runs are resumable in-session (completed agents return cached results) and **pause at a usage limit and continue when it resets** (2.1.271+).
 
@@ -133,7 +133,7 @@ MCP connects an agent to **tools** — and since any agent can be wrapped *as* a
 
 ### A2A (Agent2Agent protocol)
 
-For **cross-vendor** agent-to-agent communication, the **A2A protocol** (donated by Google to the Linux Foundation in 2025; hosted by the Agentic AI Foundation since August 2026, alongside MCP and AGENTS.md) is the emerging standard: latest release v1.0.1 (2026-05-28), backed by 150+ organizations, SDKs in Python/JS/Java/Go/.NET. The accepted framing: **MCP connects agents to tools; A2A connects agents to agents** — production stacks run both.
+For **cross-vendor** agent-to-agent communication, the **A2A protocol** (donated by Google to the Linux Foundation in 2025; hosted by the Agentic AI Foundation since August 2026, alongside MCP and AGENTS.md) is the emerging standard: latest release v1.0.1 (2026-05-28), backed by 150+ organizations, SDKs in Python, JS, Java, Go, .NET, and Rust (per the project README). The accepted framing: **MCP connects agents to tools; A2A connects agents to agents** — production stacks run both.
 
 Anthropic has not (as of October 2026) shipped native A2A support in Claude Code — neither the docs nor the changelog mention it; its native answer is agent teams, cross-session messaging, and the Agent SDK. If you need Claude agents in an A2A mesh, wrap an Agent SDK service with an A2A server library.
 

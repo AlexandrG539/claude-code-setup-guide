@@ -131,7 +131,8 @@ Tested 2026-10-19 under `/bin/sh` (dash) with sample stdin, including the branch
         "hooks": [
           {
             "type": "command",
-            "command": "fp=$(jq -r '.tool_input.file_path // empty'); blocked=false; for pattern in .env package-lock.json pnpm-lock.yaml yarn.lock .git/ node_modules/ dist/ .next/ build/; do case \"$fp\" in *\"$pattern\"*) blocked=true;; esac; done; if $blocked; then echo \"BLOCKED: Writing to $fp is not allowed.\" >&2; exit 2; fi"
+            "command": "fp=$(jq -r '.tool_input.file_path // empty'); blocked=false; for pattern in .env package-lock.json pnpm-lock.yaml yarn.lock .git/ node_modules/ dist/ .next/ build/; do case \"$fp\" in *\"$pattern\"*) blocked=true;; esac; done; if $blocked; then echo \"BLOCKED: Writing to $fp is not allowed.\" >&2; exit 2; fi",
+            "onFailure": "block"
           }
         ]
       },
@@ -140,7 +141,8 @@ Tested 2026-10-19 under `/bin/sh` (dash) with sample stdin, including the branch
         "hooks": [
           {
             "type": "command",
-            "command": "in=$(cat); cmd=$(printf '%s' \"$in\" | jq -r '.tool_input.command // empty'); d=$(printf '%s' \"$in\" | jq -r '.cwd // empty'); branch=$(git -C \"${d:-.}\" rev-parse --abbrev-ref HEAD 2>/dev/null); if echo \"$cmd\" | grep -qE '^git commit' && echo \"$branch\" | grep -qE '^(main|master|dev)$'; then echo \"BLOCKED: Never commit directly on $branch. Create a feature branch first.\" >&2; exit 2; fi; if echo \"$cmd\" | grep -qE 'git push.*(origin )?(main|master|dev)( |$)'; then echo \"BLOCKED: Never push directly to main/master/dev. Merge via PR only.\" >&2; exit 2; fi"
+            "command": "in=$(cat); cmd=$(printf '%s' \"$in\" | jq -r '.tool_input.command // empty'); d=$(printf '%s' \"$in\" | jq -r '.cwd // empty'); branch=$(git -C \"${d:-.}\" symbolic-ref --short HEAD 2>/dev/null); if echo \"$cmd\" | grep -qE '^git commit' && echo \"$branch\" | grep -qE '^(main|master|dev)$'; then echo \"BLOCKED: Never commit directly on $branch. Create a feature branch first.\" >&2; exit 2; fi; if echo \"$cmd\" | grep -qE 'git push.*(origin )?(main|master|dev)( |$)'; then echo \"BLOCKED: Never push directly to main/master/dev. Merge via PR only.\" >&2; exit 2; fi",
+            "onFailure": "block"
           }
         ]
       }
@@ -175,11 +177,11 @@ Tested 2026-10-19 under `/bin/sh` (dash) with sample stdin, including the branch
 
 | Hook | Trigger | Action |
 |------|---------|--------|
-| PostToolUse (prettier) | After any file edit | Auto-format (ts, tsx, js, jsx, mjs, css, json, md) |
-| PreToolUse (file protection) | Before any write | Block writes to .env, lockfiles, .git, node_modules, build dirs |
-| PreToolUse (branch protection) | Before git commit/push | Block commits on protected branches and direct pushes — reads the branch from the stdin `cwd`, so it is correct inside `claude -w` worktrees (a version using `$CLAUDE_PROJECT_DIR` blocked commits on feature branches in worktrees) |
-| Stop (console.log scanner) | When Claude finishes | Scan modified files for leftover debug statements |
-| Notification | Permission prompt waiting ~6 s or idle ~60 s | Desktop notification — `notify-send` needs a notification daemon (not SSH/containers); `osascript` needs Script Editor notification permission, otherwise both fail silently |
+| PostToolUse (prettier) | After any file edit | Auto-format (ts, tsx, js, jsx, mjs, css, json, md) — **include only if prettier is a devDependency**; otherwise omit it or swap in your formatter (`npx prettier` would download it on every edit) |
+| PreToolUse (file protection) | Before any write | Block writes to .env, lockfiles, .git, node_modules, build dirs (substring match — it also catches `.envrc` or a `rebuild/` directory; tighten the patterns if that bites) |
+| PreToolUse (branch protection) | Before git commit/push | Block commits on protected branches and direct pushes — reads the branch from the stdin `cwd`, so it is correct inside `claude -w` worktrees (a version using `$CLAUDE_PROJECT_DIR` blocked commits on feature branches in worktrees). `git symbolic-ref` also works before a new repository's first commit. Known gaps: `cd <dir> && git commit`, `git -C <dir> commit`, and a bare `git push` with an upstream set pass through — hooks match the usual spelling, so the `ask` rule in Chapter 4 is the hard checkpoint |
+| Stop (console.log scanner) | When Claude finishes | Scan **unstaged tracked** changes for leftover debug statements (staged and untracked files are skipped; widen with `git diff HEAD --name-only` plus `git ls-files --others --exclude-standard`) |
+| Notification | Permission prompt waiting ~6 s or idle ~60 s | Desktop notification — `notify-send` needs a notification daemon (not SSH/containers); `osascript` needs macOS notification permission for the calling terminal (untested here); both fail silently when they can't notify |
 
 Why branch protection still matters: in auto mode the classifier **allows pushes to any branch of the current repository, including the default branch, by default**. Pair this hook with `permissions.ask` rules for `Bash(git push *)` / `Bash(gh pr create *)` if you want a human checkpoint ([Chapter 4](04-permissions.md)).
 
@@ -210,7 +212,7 @@ The model receives your prompt plus the hook input (`$ARGUMENTS`) and must answe
 }
 ```
 
-On `Stop`, `ok: false` keeps Claude working with the reason as its next instruction (`/goal <condition>` sets up exactly this without config). At most 12 prompt/agent hooks of one event run at a time (2.1.302+).
+On `Stop`, `ok: false` keeps Claude working with the reason as its next instruction — unless the model also returns `impossible: true`, which lets the turn end (`/goal <condition>` sets up exactly this without config). At most 12 prompt/agent hooks of one event run at a time (2.1.302+).
 
 ### Agent-Based Verification (type: "agent")
 
@@ -286,7 +288,8 @@ Chat webhooks (Slack, Discord, …) expect their own payload shape, not the hook
 4. **Use `prompt`/`agent` hooks sparingly** — they consume tokens and add latency; prefer `/goal` for a one-off completion condition.
 5. **Test hooks before enabling them**, with the same shell Claude Code uses:
    ```bash
-   echo '{"tool_input":{"command":"git push origin main"},"cwd":"'"$PWD"'"}' | sh -c '<paste the command field>'; echo "exit=$?"
+   jq -r '.hooks.PreToolUse[1].hooks[0].command' .claude/settings.json > /tmp/hook.sh   # extract (quoting survives)
+   echo '{"tool_input":{"command":"git push origin main"},"cwd":"'"$PWD"'"}' | sh /tmp/hook.sh; echo "exit=$?"   # expect 2
    ```
 6. **Debug:** `claude --debug` writes per-hook execution details (matched hooks, duration, exit code) to `~/.claude/debug/<session-id>.txt`; `/hooks` shows which settings file a hook came from.
 7. **Enterprise:** `allowManagedHooksOnly` in managed settings blocks all non-managed hooks; `disableAllHooks` at lower levels cannot disable managed hooks.

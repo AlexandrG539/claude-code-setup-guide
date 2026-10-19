@@ -17,7 +17,7 @@ CLAUDE.md is loaded into every request. It defines what Claude always knows abou
 
 - **Target under 200 lines.** Official docs say "target under 200 lines per CLAUDE.md file" — longer files consume more context and reduce adherence. Claude Code warns at startup and in `/status` when one instruction file is over the recommended length, or when CLAUDE.md files, rules, and imports together exceed a combined limit; a file over 4 MiB is skipped entirely.
 - For each line, ask: *"Would removing this cause Claude to make mistakes?"* If not, cut it.
-- **Spend the lines on gotchas, not on the obvious.** Official guidance for Claude 5-generation models (blog, July 2026): keep CLAUDE.md lightweight, say briefly what the repo is for, and spend most tokens on non-obvious constraints inside the codebase. Don't state what Claude can see by reading the file system or the manifests — Anthropic removed over 80% of Claude Code's own system prompt for these models with no measurable loss, and over-specified instruction files make Claude ignore the rules that matter.
+- **Spend the lines on gotchas, not on the obvious.** Official guidance for Claude 5-generation models (blog, July 2026): keep CLAUDE.md lightweight, say briefly what the repo is for, and spend most tokens on non-obvious constraints inside the codebase. Don't state what Claude can see by reading the file system or the manifests — Anthropic removed over 80% of Claude Code's own system prompt for these models with no measurable loss, and over-constrained instruction files give Claude overlapping, conflicting guidance to reconcile, which reduces adherence.
 - Move procedures and reference material to [skills](08-skills.md) (on-demand loading) or [path-scoped rules](03-rules.md). If you have several unique instructions on how to verify work, create a verification skill and reference it from CLAUDE.md (official guidance, blog July 2026).
 - Use imperative language: "Use X" and "Never do Y" — not "It would be nice if..."
 - Write instructions concrete enough to verify: "Use 2-space indentation", not "Format code properly".
@@ -27,7 +27,7 @@ CLAUDE.md is loaded into every request. It defines what Claude always knows abou
 - Use `@path/to/file` import syntax to reference other files without duplicating content. Note: imports still load at launch, so they organize content but don't save context.
 - **HTML comments are stripped** before CLAUDE.md is injected. Use `<!-- maintainer notes -->` for human-only annotations that don't cost tokens. Comments inside code blocks are preserved.
 - **Compaction behavior:** the project-root CLAUDE.md is re-injected after `/compact`. Nested CLAUDE.md files and path-scoped rules reload on demand, when Claude next reads, writes, or edits a file in their scope. Conversation-only instructions do not survive compaction — promote important ones to CLAUDE.md.
-- **Audit periodically.** `/doctor` proposes trimming checked-in CLAUDE.md content Claude can derive from the codebase (directory layouts, dependency lists, architecture overviews) while keeping pitfalls, rationale, and non-default conventions (2.1.206+). `/doctor prompt-audit [path]` (2.1.283+) checks CLAUDE.md, CLAUDE.local.md, AGENTS.md, rules, skills, commands, subagents, and output styles for instructions written for older models, references to files or commands that no longer exist, and files that contradict each other; it reports findings with proposed edits and changes nothing until you ask.
+- **Audit periodically.** `/doctor` proposes trimming checked-in CLAUDE.md content Claude can derive from the codebase (directory layouts, dependency lists, architecture overviews) while keeping pitfalls, rationale, and non-default conventions. `/doctor prompt-audit [path]` (2.1.283+) checks CLAUDE.md, CLAUDE.local.md, AGENTS.md, rules, skills, commands, subagents, and output styles for instructions written for older models, references to files or commands that no longer exist, and files that contradict each other; it reports findings with proposed edits and changes nothing until you ask.
 
 ### When to add to CLAUDE.md (official heuristics)
 
@@ -49,7 +49,7 @@ CLAUDE.md is loaded into every request. It defines what Claude always knows abou
 - `[build command]` — build
 - `[test command path/to/file]` — run one test file (prefer this over the full suite)
 - `[lint command]` / `[typecheck command]`
-- Required env vars for local dev: [NAME] (see `.env.example`)
+- Required env vars for local dev: [NAME], [NAME] — list the names here; the permissions template's `Read(.env*)` deny also blocks `.env.example`
 
 ## Conventions that differ from defaults
 
@@ -141,7 +141,7 @@ See @package.json for available commands.
 
 ## AGENTS.md — Cross-Tool Compatibility
 
-**Claude Code reads `AGENTS.md` natively (2.1.277+; on Bedrock, Vertex AI, Foundry, LLM gateways, and telemetry-off sessions since 2.1.281).** The default rule is: if there is no `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` in the working directory or any directory above it, Claude reads every `AGENTS.md` and `.claude/AGENTS.md` on that path instead (an interactive session prints `no CLAUDE.md found; AGENTS.md loaded: …`). Your `~/.claude/CLAUDE.md`, managed CLAUDE.md, and `.claude/rules/` don't count and keep loading alongside it. A subdirectory's `AGENTS.md` loads on demand like a nested CLAUDE.md; `@path` imports and `claudeMdExcludes` apply inside it.
+**Claude Code reads `AGENTS.md` natively (2.1.277+; on Bedrock, Vertex AI, Foundry, LLM gateways, and telemetry-off sessions since 2.1.281).** The default rule is: if there is no `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` in the working directory or any directory above it, Claude reads every `AGENTS.md` and `.claude/AGENTS.md` on that path instead (an interactive session prints `no CLAUDE.md found; AGENTS.md loaded: …`). Your `~/.claude/CLAUDE.md`, managed CLAUDE.md, and `.claude/rules/` don't count and keep loading alongside it. A subdirectory's `AGENTS.md` loads when Claude opens a file there with the Read tool and that subdirectory has no CLAUDE.md of its own.
 
 **Recommended default:** keep one shared `AGENTS.md` for every coding agent and add a `CLAUDE.md` only when you have Claude-specific content — in which case import the shared file:
 

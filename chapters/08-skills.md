@@ -80,14 +80,14 @@ Invocation control matrix:
 | Setting | You can invoke | Claude can invoke | Context behavior |
 |---------|----------------|-------------------|------------------|
 | (default) | Yes | Yes | Description always in context; body loads when used |
-| `disable-model-invocation: true` | Yes | No | Description NOT in context — saves tokens on every request |
+| `disable-model-invocation: true` | Yes | Not on its own | Description NOT in context — saves tokens on every request |
 | `user-invocable: false` | No | Yes | Description always in context |
 
 Use `disable-model-invocation: true` for workflows with side effects you want to time yourself (`/deploy`, `/commit`). Use `user-invocable: false` for background knowledge that isn't a meaningful user action. Typing `/name` at the *start* of a message runs the skill directly; `/name` inside a sentence only permits Claude to run it.
 
 **Skill content lifecycle:** once invoked, the rendered SKILL.md stays in the conversation across later turns (write standing instructions, not one-time steps). After auto-compaction the most recent invocation of each skill is re-attached — the first 5,000 tokens of each, 25,000 tokens combined, most recent first.
 
-**Portability (Agent Skills spec):** Claude Code accepts every field above, but claude.ai uploads, the Skills API, and other tools accept only the spec's six fields — `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools` — and fail with a hard error on anything else. Keep skills you intend to share across tools to those six; Claude Code-only body features (dynamic injection, `${CLAUDE_*}` substitutions) don't work elsewhere.
+**Portability (Agent Skills spec):** Claude Code accepts every field above, but claude.ai uploads, the Skills API, and other tools accept only the spec's six fields — `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools` — and fail with a hard error on anything else. Keep skills you intend to share across tools to those six; Claude Code-only body features such as dynamic context injection don't function in claude.ai chat or through the API.
 
 ## Arguments & Substitutions
 
@@ -97,13 +97,13 @@ Use `disable-model-invocation: true` for workflows with side effects you want to
 | `$ARGUMENTS[N]` / `$N` | Positional argument by 0-based index (`$0`, `$1`, …). Shell-style quoting: `/my-skill "hello world" second` |
 | `$name` | Named argument declared in the `arguments` frontmatter list |
 | `${CLAUDE_SKILL_DIR}` | Directory containing SKILL.md — reference bundled scripts regardless of cwd |
-| `${CLAUDE_PROJECT_DIR}` | Project root (v2.1.196+; also works inside `allowed-tools` rules) |
+| `${CLAUDE_PROJECT_DIR}` | Project root (also works inside `allowed-tools` rules) |
 | `${CLAUDE_SESSION_ID}` | Current session ID |
 | `${CLAUDE_EFFORT}` | Current effort level (`low`…`max`) — adapt instructions to it |
 
 ### Dynamic context injection
 
-A line like `` !`git diff HEAD` `` in the skill body is executed **before** Claude sees the content, and replaced with its output — the skill arrives with the current diff already inlined. For multi-line commands open a fenced block with ```` ```! ````. Three documented traps: the inline form is recognized only at the start of a line or after whitespace; a command that exits non-zero **aborts the whole invocation** (append `|| true` to checks that exit 1 on findings); and commands are checked against your permission rules first — pre-approve them with `allowed-tools` or they abort outside auto mode. Injected commands never run for skills synced from claude.ai.
+A line like `` !`git diff HEAD` `` in the skill body is executed **before** Claude sees the content, and replaced with its output — the skill arrives with the current diff already inlined. For multi-line commands open a fenced block with ```` ```! ````. Three documented traps: the inline form is recognized only at the start of a line or after whitespace; a command that exits non-zero **aborts the whole invocation** (append `|| true` to checks that exit 1 on findings); and commands are checked against your permission rules first — pre-approve them with `allowed-tools` or they abort outside auto mode. Injected commands in skills synced from claude.ai never run on your machine (they do run in cloud sessions).
 
 ### Skill stacking (v2.1.199+)
 
@@ -113,7 +113,7 @@ A line like `` !`git diff HEAD` `` in the skill body is executed **before** Clau
 
 | Command | Kind | What It Does |
 |---------|------|-------------|
-| `/code-review [low\|medium\|high\|xhigh\|max\|ultra] [--fix] [--comment] [--max-findings n\|all\|default] [pr#\|branch\|path]` | Skill | Review the current diff (or a PR, branch, or path) for correctness bugs in a background subagent; `--fix` applies findings, `--comment` posts them on the GitHub PR or GitLab MR, `--max-findings` (2.1.288+) widens or narrows the report, `ultra` runs a deep multi-agent cloud review (3 free runs on Pro/Max, then usage credits). With no level, the last level you typed is reused. **`/review` is an alias** (2.1.223+; before that it was a separate single-pass PR review); `/ultrareview` is an alias of `/code-review ultra` |
+| `/code-review [low\|medium\|high\|xhigh\|max\|ultra] [--fix] [--comment] [--max-findings n\|all\|default] [pr#\|branch\|path]` | Skill | Review the current diff (or a PR, branch, or path) for correctness bugs in a background subagent; `--fix` applies findings, `--comment` posts them on the GitHub PR or GitLab MR, `--max-findings` (2.1.288+) widens or narrows the report, `ultra` runs a deep multi-agent cloud review (3 free runs on Pro/Max, then usage credits). With no level, the last level you typed is reused. **`/review` is an alias** (2.1.223+); `/ultrareview` is an alias of `/code-review ultra` |
 | `/simplify [target]` | Skill | Cleanup-only review (reuse, simplification, efficiency, abstraction level) that applies fixes — it does **not** hunt for bugs |
 | `/security-review` | Built-in command | Security pass on the diff between your branch and origin's default branch (needs an `origin` remote) |
 | `/verify` | Skill | Build and **run your app** to confirm a change does what it should, without falling back to tests or type checks; manual-only. It records the launch recipe it discovers to `.claude/skills/verify/SKILL.md`, which then replaces the bundled skill in that repo |
@@ -160,7 +160,7 @@ Community skill sources worth knowing (all active as of October 2026): [anthropi
 
 ```yaml
 ---
-name: verification-loop
+name: verify-project
 description: |
   Structured 6-phase verification for code changes. Use before creating
   PRs or after completing features. Runs build, typecheck, lint, tests,
@@ -183,7 +183,7 @@ Run the type checker. Report all errors with file paths and line numbers.
 Run the linter across all modified files.
 
 ## Phase 4: Test Suite
-Run the test suite with coverage. Target: 80%+ coverage on changed files.
+Run the test suite. Report coverage only if the project already measures it — never invent a number.
 
 ## Phase 5: Security Scan
 Scan for hardcoded secrets, leftover debug statements, exposed error details.
@@ -288,7 +288,7 @@ Create a new feature branch for: $ARGUMENTS
 - Set `disable-model-invocation: true` on manual-only skills — removes even the description from context. For skills you can't edit (checked-in by the team), use `skillOverrides` in settings: `"on"`, `"name-only"` (listed without description), `"user-invocable-only"`, `"off"`. The `/skills` menu writes it for you (`Space` cycles, `Esc` saves to `.claude/settings.local.json`).
 - **Prune:** `/skill-doctor` (2.1.252+) shows each skill's context cost and invocation count and names never-invoked skills; `/doctor` estimates the listing's cost and biggest contributors.
 - **Nested skills:** `<subdir>/.claude/skills/` loads when Claude first reads or edits a file in that subdirectory (or earlier via `/add-dir <subdir>`); on a name clash the root skill answers `/name` and the nested one `/apps/web:name`.
-- Changes to skills on disk (in `~/.claude/skills/`, project `.claude/skills/`, and `--add-dir` directories) are picked up **automatically within the session** (live change detection). `/reload-skills` (v2.1.152+) still exists; a restart is only needed when you create a top-level skills directory that didn't exist at session start.
+- Changes to skills on disk (in `~/.claude/skills/`, project `.claude/skills/`, and `--add-dir` directories) are picked up **automatically within the session** (live change detection). A top-level skills directory created mid-session isn't watched: run `/reload-skills` after creating it and after each later change there (no restart needed).
 
 ---
 

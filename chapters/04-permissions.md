@@ -64,9 +64,9 @@ In `.claude/settings.json` (committed, shared with the team):
 
 Why each block exists:
 
-- **`allow`** — narrow rules for dev tools. In auto mode these still resolve before the classifier; broad rules (`Bash(*)`, `Bash(python*)`, package-manager `run` commands, `Agent`, `Monitor`) are **dropped on entering auto mode** and restored when you leave it, so don't rely on them.
+- **`allow`** — narrow rules for dev tools. In auto mode these still resolve before the classifier; broad rules (`Bash(*)`, `Bash(python*)`, package-manager `run` commands, `Agent`, `Monitor`) are **dropped on entering auto mode** and restored when you leave it, so don't rely on them — the template's first rule, `Bash(npm run *)`, is one of those; it serves Manual/acceptEdits sessions and `-p --permission-mode dontAsk`.
 - **`ask`** — the official human checkpoint for auto mode: content-scoped ask rules always prompt, even in auto mode, which otherwise allows pushes to **any branch including the default branch** and PR creation. Drop these two rules only for repos where unattended pushes are wanted.
-- **`deny`** — hard blocks evaluated before everything else, in every mode including `bypassPermissions`.
+- **`deny`** — hard blocks evaluated before everything else, in every mode including `bypassPermissions`. `Read(.env*)` also matches `.env.example`, so keep variable names in CLAUDE.md or the README instead of pointing Claude at that file.
 
 Purely read-only commands (`ls`, `cat`, `grep`, `git status`, `git diff`, `git log`, `cd` within the project, …) are a built-in read-only set and never prompt; exceptions that still prompt in Manual mode: unquoted globs on commands with write-capable flags (`find`, `sed`, `git`), `cd` combined with `git` or an unresolvable redirect, `ps` forms that print environment variables, and commands over 10,000 characters or that the parser can't analyze.
 
@@ -82,8 +82,8 @@ Project `allow` rules and `additionalDirectories` apply only after the user acce
 | `Bash(git * main)` | Wildcards work at **any position**, but an **allow** rule with `*` before the subcommand triggers a startup warning (2.1.246+) because it also matches options like `git -c core.fsmonitor=<script>`; use this shape for `deny`/`ask` only |
 | `Bash(* --version)` | Leading wildcard |
 | `Read(.env*)` | gitignore-style path pattern — bare filenames match at any depth |
-| `Edit(/src/**/*.ts)` | Leading `/` anchors at the **settings file's** directory (not filesystem root); `//path` is absolute; `~/path` is home |
-| `Edit(src/**)` | As an **allow** rule matches only `<cwd>/src` (2.1.214+); write `Edit(**/src/**)` for any depth. `deny`/`ask` keep any-depth matching |
+| `Edit(/src/**/*.ts)` | Leading `/` anchors at the **primary working directory** for project/local settings and CLI rules, at `~/.claude/` for user settings, and at the file's directory for `--settings <file>` — never the filesystem root; `//path` is absolute; `~/path` is home |
+| `Edit(src/**)` | As an **allow** rule matches only `<cwd>/src`; write `Edit(**/src/**)` for any depth. `deny`/`ask` keep any-depth matching |
 | `WebFetch(domain:example.com)` | Domain-scoped fetch; `domain:*.example.com` for subdomains; `domain:*` also opens the sandbox allowlist, bare `WebFetch` does not |
 | `mcp__<server>__*` | All tools of an MCP server — write this form; since 2.1.299 `mcp__a` no longer matches servers named `a__b` or `a_`. One tool: `mcp__<server>__<tool>`; plugin servers: `mcp__plugin_<plugin>_<server>__*` |
 | `Agent(Explore)` | Controls which subagents can be spawned |
@@ -167,9 +167,9 @@ Configuration and controls:
 
 - **Boundaries in conversation** ("don't push until I review") are honored but re-read from the transcript, so compaction can drop them. For a durable boundary use `ask`/`deny` rules.
 - **`/permissions` → Auto mode tab** (2.1.246+) views and edits classifier rules; saves to `~/.claude/settings.json`.
-- **`autoMode.environment` / `allow` / `soft_deny` / `hard_deny`** — prose rule lists for trusted infrastructure and org-specific blocks. Keep `"$defaults"` as the first entry or you replace the built-in list. Read only from user, managed, or `--settings` — never from repo files. `autoMode.classifyAllShell: true` suspends every Bash allow rule in auto mode so the classifier sees all shell commands.
+- **`autoMode.environment` / `allow` / `soft_deny` / `hard_deny`** — prose rule lists for trusted infrastructure and org-specific blocks. Include `"$defaults"` in every list you set (anywhere in the array) or you replace that list's built-in entries. Read only from user, managed, or `--settings` — never from repo files. `autoMode.classifyAllShell: true` suspends every Bash allow rule in auto mode so the classifier sees all shell commands.
 - **CLI:** `claude auto-mode defaults` (built-in rules), `config` (effective config), `critique` (AI review of your custom rules), `reset [--yes]` (2.1.212+).
-- **Server-side review** (2.1.271+ Pro/Max/Team, 2.1.278+ Enterprise/API/cloud providers): the server checks actions as part of the model request; no verdict means the action is denied, not run. `CLAUDE_CODE_AUTO_MODE_SERVER=0` forces the local classifier; `CLAUDE_CODE_AUTO_MODE_MODEL` picks its model (2.1.303+). `/status` shows an `Auto mode server` row.
+- **Server-side review** (2.1.271+ Pro/Max/Team, 2.1.278+ Enterprise/API/cloud providers): the server checks actions as part of the model request; no verdict means the action is denied, not run. `CLAUDE_CODE_AUTO_MODE_SERVER=0` forces the local classifier; `CLAUDE_CODE_AUTO_MODE_MODEL` picks the model of the **local** classifier only (2.1.302+). `/status` shows an `Auto mode server` row.
 - **Reads outside the working directories:** the first such Read/Grep/Glob prompts once (not in `-p`); answering "block" sets `permissions.blockReadsOutsideWorkingDirectories: true` (2.1.257+), which then refuses such reads in every mode.
 - **Subagents:** the task description is checked at spawn, each action goes through the same order, and the final report is reviewed; a subagent's `permissionMode` frontmatter is ignored in auto mode.
 - **PostToolUse hooks** can annotate a tool result for the classifier via `classifierContext` (2.1.236+; see [Chapter 7](07-hooks.md)).

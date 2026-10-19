@@ -15,7 +15,7 @@ claude_code_version: "2.1.303"
 
 Subagents run in their own context window with a custom system prompt and their own tool/permission constraints. Use one when a side task would flood your main conversation with search results, logs, or file contents you won't reference again — the subagent does that work in its own context and returns only the summary. Define a custom subagent when you keep spawning the same kind of worker with the same instructions.
 
-**Subagents run in the background by default.** In interactive sessions *fork mode* is on (2.1.232+), and with it Claude Code runs every subagent Claude spawns in the background; the 2.1.302 changelog extends the same default to `claude -p`, the Agent SDK, the desktop app, and VS Code. Set `CLAUDE_CODE_FORK_SUBAGENT=0` to turn fork mode off everywhere. Permission prompts from background subagents surface in your main session. Stop all running background subagents with `Ctrl+X Ctrl+K` (press twice within 3 seconds).
+**Subagents run in the background by default.** In interactive sessions *fork mode* is on (2.1.232+), and with it Claude Code runs every subagent Claude spawns in the background; the 2.1.302 changelog extends the same default to `claude -p`, the Agent SDK, the desktop app, and VS Code, where a subagent's own nested Agent calls run in the foreground (the docs page still describes fork mode as off there; the changelog is cited). Set `CLAUDE_CODE_FORK_SUBAGENT=0` to turn fork mode off everywhere. Permission prompts from background subagents surface in your main session. Stop all running background subagents with `Ctrl+X Ctrl+K` (press twice within 3 seconds).
 
 ## Built-in Subagents
 
@@ -25,7 +25,7 @@ Subagent descriptions load into context every turn: keep them short and move det
 
 ## Subagent File Format
 
-Place in `.claude/agents/` (project) or `~/.claude/agents/` (user); both are scanned recursively, and edits are picked up live (a restart is needed only when the `agents` directory itself didn't exist at session start). `/agents` only prints a reminder to edit these files — ask Claude to write the file or edit it directly. Only `name` and `description` are required; multi-word fields are camelCase and a misspelled field is **silently ignored** (search the `--debug` log for `does not recognize or apply`, 2.1.296+). Check a directory before a session with `claude plugin validate .claude/agents` (2.1.233+).
+Place in `.claude/agents/` (project) or `~/.claude/agents/` (user); both are scanned recursively, and edits are picked up live (not watched: a top-level `agents` directory created mid-session, agent folders under `--add-dir`, and sessions started with `--disable-slash-commands`). `/agents` only prints a reminder to edit these files — ask Claude to write the file or edit it directly. Only `name` and `description` are required; multi-word fields are camelCase and a misspelled field is **silently ignored** (search the `--debug` log for `does not recognize or apply`, 2.1.296+). Check a directory before a session with `claude plugin validate .claude/agents` (2.1.233+).
 
 ```yaml
 ---
@@ -70,10 +70,10 @@ not the full Claude Code system prompt.]
 Field notes (all verified against official docs):
 
 - **`permissionMode`:** if the parent runs `bypassPermissions`, `acceptEdits`, or `auto`, the subagent runs in the parent's mode and the field is ignored. Under a parent in `default`, `dontAsk`, or `plan`, the field applies — except `bypassPermissions` (never granted to a subagent unless the parent has it, 2.1.267+) and `auto` where auto mode isn't available.
-- `tools`/`disallowedTools` accept MCP patterns: `mcp__github__*` (every tool of one server) in `tools`; `mcp__github`, `mcp__github__*`, or `mcp__*` in `disallowedTools`. Since 2.1.299 a bare `mcp__a` matches only the server named `a`, not `a__b`.
+- `tools`/`disallowedTools` accept MCP patterns: `mcp__github__*` (every tool of one server) in `tools`; `mcp__github`, `mcp__github__*`, or `mcp__*` in `disallowedTools`. For permission rules the server matching tightened in 2.1.299 — see [Chapter 4](04-permissions.md).
 - `skills:` injects full skill content at startup (first 32 names); the subagent can still invoke other skills via the Skill tool. You cannot preload skills that set `disable-model-invocation: true` (including the bundled `/verify`).
 - Plugin-provided subagents ignore `hooks`, `mcpServers`, and `permissionMode` for security. Project-level frontmatter hooks run only after you trust the workspace folder.
-- Never available inside subagents: `AskUserQuestion`, `EnterPlanMode`, `ExitPlanMode` (unless `permissionMode: plan`), `Workflow`, `ScheduleWakeup`, `EndConversation`, and `Agent` at the depth limit. **Background** subagents keep every MCP tool but only a core set of built-in tools (Read, Grep, Glob, LSP, Bash, Edit, Write, WebFetch, WebSearch, Skill, ToolSearch, SendMessage, Monitor, …), so one definition can resolve to different tools in foreground and background.
+- Never available inside subagents: `AskUserQuestion`, `EnterPlanMode`, `ExitPlanMode` (unless `permissionMode: plan`), `Workflow`, `ScheduleWakeup`, `EndConversation`, `WaitForMcpServers`, and `Agent` at the depth limit. **Background** subagents keep every MCP tool but only a core set of built-in tools (Read, Grep, Glob, LSP, Bash, Edit, Write, WebFetch, WebSearch, Skill, ToolSearch, SendMessage, Monitor, …), so one definition can resolve to different tools in foreground and background.
 - Explore and Plan skip CLAUDE.md; every other subagent loads the full CLAUDE.md hierarchy unless `omitClaudeMd: true`. The main conversation's auto memory and output style never reach a non-fork subagent.
 
 ## Nested Subagents and Concurrency

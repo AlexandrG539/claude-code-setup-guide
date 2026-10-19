@@ -15,7 +15,7 @@ claude_code_version: "2.1.303"
 
 Rules are markdown files in `.claude/rules/` that organize guidelines by topic. Rules **without** `paths` frontmatter load at launch with the same priority as `.claude/CLAUDE.md`. Rules **with** `paths` frontmatter load only when Claude works with matching files — this is the main tool for keeping always-on context small.
 
-All `.md` files under `.claude/rules/` are discovered recursively, so you can organize into subdirectories like `frontend/` or `backend/`. Project rules are skipped when `project` is excluded from `--setting-sources` (2.1.211+).
+All `.md` files under `.claude/rules/` are discovered recursively, so you can organize into subdirectories like `frontend/` or `backend/`. Project rules are skipped when `project` is excluded from `--setting-sources` (before 2.1.211 path-scoped and nested rules still loaded).
 
 ## When to Use Rules vs CLAUDE.md vs Skills
 
@@ -153,7 +153,7 @@ When NOT to delegate:
 - Configuration changes
 ```
 
-Remember: rules shape behavior but don't enforce it. Pair a "never force-push" rule with a [hook](07-hooks.md) or a [permission deny rule](04-permissions.md) for actual enforcement — and note that the auto-mode classifier reads your CLAUDE.md and rules too, so the same sentence steers both Claude and the classifier.
+Remember: rules shape behavior but don't enforce it. Pair a "never force-push" rule with a [hook](07-hooks.md) or a [permission deny rule](04-permissions.md) for actual enforcement — and note that the auto-mode classifier reads your CLAUDE.md too, so the same sentence steers both Claude and the classifier.
 
 ---
 

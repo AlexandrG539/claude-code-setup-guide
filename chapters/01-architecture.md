@@ -20,9 +20,9 @@ Claude Code has these extension layers that plug into different parts of the age
 | **Auto memory** | Notes Claude writes for itself per repository | Session start (first 200 lines / 25KB of MEMORY.md) | Every request |
 | **Output styles** | Role, tone, and response format for a whole session (`/output-style`) | Session start and on switch | Every request (nothing for the Default style) |
 | **Plugins** | Packaged bundles of skills, hooks, agents, MCP and LSP servers, output styles, mods | Session start | Varies (visible as "Context cost" in `/plugin`) |
-| **Skills** (merged with commands) | On-demand knowledge and invocable `/workflows` | Description at start; full content when used | Low until invoked |
+| **Skills** (merged with commands) | On-demand knowledge and invocable `/<name>` workflows | Description at start; full content when used | Low until invoked |
 | **Code intelligence (LSP)** | Diagnostics after edits, symbol navigation, via a language plugin | After edits and on demand | Low; often replaces file reads |
-| **Subagents** | Isolated workers with separate context windows | When spawned (background by default since 2.1.198) | Zero (isolated) |
+| **Subagents** | Isolated workers with separate context windows | When spawned (background by default; foreground only when Claude needs the result before continuing) | Zero (isolated) |
 | **Agent teams** | Multiple coordinating Claude Code sessions (experimental) | When teammates are spawned | Zero in lead context, but each teammate is a full session |
 | **Dynamic workflows** | Scripts that orchestrate dozens–hundreds of subagents | When triggered (`ultracode`, saved workflow) | Zero (results return as one report) |
 | **Cross-session messaging** | One of your sessions sends a message to another (`SendMessage`/`ListAgents`) | When a message is sent | Zero until a message arrives |

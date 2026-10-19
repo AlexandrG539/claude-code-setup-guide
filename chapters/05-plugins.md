@@ -33,11 +33,11 @@ Changes made in `/plugin` take effect when you close the panel (2.1.221/2.1.268+
 
 Scopes: **user** (all your projects — default), **project** (the `enabledPlugins` entry is committed in `.claude/settings.json`; it *enables* the plugin for collaborators, each of whom still runs the install once on their machine), **local** (this repo, just you). Local overrides project overrides user.
 
-Before installing, the details pane shows the plugin's **Context cost** (two estimates for official-marketplace plugins: **Every turn** and **When invoked**), **Last updated**, and a **Will install** inventory of its commands/agents/skills/hooks/servers — review these; they're your budget controls.
+Before installing, the details pane shows the plugin's **Context cost** (two estimates for official-marketplace plugins: **Every turn** and **When invoked**), **Last updated**, and a **Will install** inventory of its commands/agents/skills/hooks/servers — review these; they're your budget controls. The estimates appear when you open the plugin by naming its marketplace or from the Marketplaces tab, not from the Discover list.
 
-From the shell: `claude plugin install <name>@<marketplace> --scope project`, `claude plugin list --json`, `claude plugin validate <dir>` (structure, hooks, `.mcp.json` entries), `claude plugin configure <name>` (bundled-server options), `claude plugin eval` (2.1.269+, scored eval suites). On a machine where no interactive session has run yet, the official marketplace isn't registered: scripts must run `claude plugin marketplace add anthropics/claude-plugins-official` first.
+From the shell: `claude plugin install <name>@<marketplace> --scope project`, `claude plugin list --json`, `claude plugin validate <dir>` (structure, hooks, `.mcp.json` entries), `claude plugin configure <name>@<marketplace>` (the plugin's declared `userConfig` options; a bundled MCP server's own settings go through `plugin install --config` or `/plugin` → Configure), `claude plugin eval` (2.1.269+, scored eval suites). On a machine where no interactive session has run yet, the official marketplace isn't registered: scripts must run `claude plugin marketplace add anthropics/claude-plugins-official` first.
 
-Plugins and skills enabled on your claude.ai account **sync into terminal sessions** signed in with that account (2.1.275+), appearing as `<name>@synced`; opt out with `syncClaudeAiPlugins: false` / `syncClaudeAiSkills: false`.
+Plugins and skills enabled on your claude.ai account **sync into terminal sessions** signed in with that account (2.1.273+), appearing as `<name>@synced`; opt out with `syncClaudeAiPlugins: false` / `syncClaudeAiSkills: false`.
 
 ## Official Anthropic Marketplace
 
@@ -51,7 +51,7 @@ Browse at [claude.com/marketplace/plugins](https://claude.com/marketplace/plugin
 
 ### Code intelligence (LSP) — must-have
 
-LSP plugins give Claude **automatic diagnostics after every edit** (it sees and fixes type errors in the same turn) and a read-only `LSP` tool for go-to-definition and find-references. The official marketplace lists 13 languages; plugin names follow the `<lang>-lsp` pattern and require the language-server binary on the `$PATH` of the shell you start `claude` from. Not available in cloud sessions.
+LSP plugins give Claude **automatic diagnostics after every edit** (it sees and fixes type errors in the same turn) and a read-only `LSP` tool for go-to-definition and find-references. The official marketplace lists 13 languages; plugin names follow the `<language-server>-lsp` pattern and require the language-server binary on the `$PATH` of the shell you start `claude` from. Not available in cloud sessions.
 
 | Language | Plugin | Binary required |
 |----------|--------|-----------------|
@@ -73,7 +73,7 @@ LSP plugins give Claude **automatic diagnostics after every edit** (it sees and 
 /plugin install typescript-lsp@claude-plugins-official
 ```
 
-If the binary is already on your `PATH` and the plugin isn't installed, Claude Code offers it in an **LSP plugin recommendation** dialog after the first matching edit (once per session; "Never for this plugin" / "Disable all" or five ignored dialogs stop it — reset via the `lspRecommendation*` keys in `~/.claude.json`). Confirm the server works by asking Claude to introduce and fix a type error: a `Found N new diagnostic issues` line should appear; otherwise `/plugin` → Errors shows `Executable not found in $PATH`.
+If the binary is already on your `PATH` and the plugin isn't installed, Claude Code offers it in an **LSP plugin recommendation** dialog after the first matching edit (once per session; "Never for this plugin" stops it for that plugin; "Disable all" or five ignored dialogs stop it for every plugin — reset via the `lspRecommendation*` keys in `~/.claude.json`). Confirm the server works by asking Claude to introduce and fix a type error: a `Found N new diagnostic issues` line should appear; otherwise `/plugin` → Errors shows `Executable not found in $PATH`.
 
 For languages not covered, write a plugin with an `.lsp.json` (see [plugin components](https://code.claude.com/docs/en/plugins/components#lsp-servers)) or try the community marketplace [`boostvolt/claude-code-lsps`](https://github.com/boostvolt/claude-code-lsps) (third-party, active as of October 2026):
 
@@ -112,7 +112,7 @@ The official marketplace also carries integration plugins that bundle pre-config
 
 ## Community Marketplaces
 
-- **`anthropics/claude-plugins-community`** — third-party plugins that passed Anthropic's automated validation and safety screening, pinned to commit SHAs. Not registered until you add it: `/plugin marketplace add anthropics/claude-plugins-community`, then `install <name>@claude-community`.
+- **`anthropics/claude-plugins-community`** — third-party plugins their authors submitted to Anthropic, pinned to commit SHAs. Not registered until you add it: `/plugin marketplace add anthropics/claude-plugins-community`, then `install <name>@claude-community`.
 - **`obra/superpowers-marketplace`** — the Superpowers workflow suite (brainstorm, write-plan, execute-plan, …). Active as of October 2026: `/plugin marketplace add obra/superpowers-marketplace` then `/plugin install superpowers@superpowers-marketplace`.
 - **`affaan-m/ECC`** (formerly `everything-claude-code`; active as of October 2026) — a large "agent harness optimization" config: skills, instincts, memory, security. Powerful but heavyweight; cherry-pick rather than installing everything.
 
@@ -121,7 +121,7 @@ The official marketplace also carries integration plugins that bundle pre-config
 ## Plugin Budget
 
 - Every enabled plugin's skills/instructions cost context each turn — the **Context cost** figures in `/plugin` make this visible per plugin. Keep only what you use.
-- `/plugin` → Installed shows a **"Not used recently"** group — audit it periodically; `/doctor` reports unused plugins, skills and MCP servers against their context cost.
+- `/plugin` → Installed shows a **"Not used recently"** group — audit it periodically; `/doctor` lists user-installed skills, MCP servers and plugins that went unused and recommends disabling them; `claude plugin details <name>` and `/skill-doctor` show context cost.
 - Plugin MCP servers are cheap by default thanks to [tool search](06-mcp.md#tool-search--the-default); activating a plugin mid-session may invalidate the prompt cache (Claude Code warns and waits for `/reload-plugins --force`).
 
 ## Post-Installation Checklist
