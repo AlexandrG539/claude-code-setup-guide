@@ -1,40 +1,42 @@
 ---
-description: "Vercel integration: Vercel agent skills, the official MCP server, the CLI plugin, and a custom deploy skill template. Read only when the project deploys to Vercel."
+description: "Vercel integration: the official Vercel plugin from the Claude marketplace (vercel/vercel-plugin), the official remote MCP server, Vercel's agent-skills repository, and a custom deploy skill template. Read only when the project deploys to Vercel."
 read_when:
   - "the project deploys to Vercel"
-topics: [vercel, deployment, nextjs, mcp]
+topics: [vercel, deployment, nextjs, mcp, plugins]
 verified: 2026-10-19
 claude_code_version: "2.1.303"
 ---
 
-# Chapter 14: Vercel Integration — Skills, MCP & Deployment
+# Chapter 14: Vercel Integration — Plugin, MCP & Deployment
 
 > Part of the [Claude Code Configuration Guide](../README.md) · **Previous:** [Editors & CI/CD](13-editors-cicd.md) · **Next:** [Reference](15-reference.md)
 
-Three complementary integrations, in order of usefulness:
+Three complementary integrations. **Default:** install the official plugin (14.1) for guidance and commands; add the MCP server (14.2) when Claude needs live account data (deployments, logs, analytics); cherry-pick from the agent-skills repo (14.3) when you want only a few guideline skills without the whole plugin. All three can coexist; avoid installing overlapping deploy skills from two sources.
 
-## 14.1: Vercel Agent Skills
+## 14.1: The Official Vercel Plugin
 
-```bash
-npx skills add vercel-labs/agent-skills
+The `vercel` entry in the official Claude marketplace **is** Vercel's own [`vercel/vercel-plugin`](https://github.com/vercel/vercel-plugin) (pinned to a commit SHA by Anthropic's marketplace):
+
+```
+/plugin install vercel@claude-plugins-official
 ```
 
-The repo (actively maintained, ~28k stars) currently ships 9 skills, including:
+Vercel's own multi-tool installer is the alternative (`npx plugins add vercel/vercel-plugin`); it targets Claude Code, Codex, Cursor, Copilot, and others. Prerequisites: Node.js 18+ and Bun.
 
-| Skill | What It Provides |
-|-------|-----------------|
-| **react-best-practices** | React/Next.js performance rules (waterfalls, bundle size, SSR, re-renders) |
-| **web-design-guidelines** | Accessibility, performance, UX rules |
-| **composition-patterns** | Compound components, API design, avoiding boolean props |
-| **writing-guidelines** | Prose/documentation style |
-| **vercel-deploy-claimable** | One-command deploy with a claimable preview URL |
-| **vercel-optimize**, **react-native-guidelines**, **react-view-transitions**, … | See the repo |
+What it installs (per Vercel's docs, updated July 2026):
 
-Note the CLI is `npx skills add` (the older `npx add-skill` form is deprecated — use one consistently).
+| Component | Contents |
+|-----------|----------|
+| 33 skills | Vercel products and workflows: `deployments-cicd`, `env-vars`, `domains`, `vercel-cli`, `vercel-functions`, `cdn-caching`, `react-best-practices`, `ai-sdk`, `ai-gateway`, `workflow`, `vercel-storage`, … |
+| 3 agents | `deployment-expert`, `performance-optimizer`, `ai-architect` |
+| 4 commands | `/vercel-plugin:bootstrap`, `/vercel-plugin:deploy` (`prod` argument for production), `/vercel-plugin:env`, `/vercel-plugin:status` |
+| Hooks | Session-start context injection + repo profiler, activated **only** in empty directories and detected Vercel, Next.js, or eve projects; skills are not auto-injected on every prompt |
+
+Notes: the plugin ships **no Next.js skills** — Next.js has its own version-matched agent docs, installable with `npx skills add vercel/next.js`. Telemetry (a daily active event and skill-invoked events; no prompt or tool-call content) is on unless `VERCEL_PLUGIN_TELEMETRY=off`. `npx vercel-plugin doctor` validates the install.
 
 ## 14.2: Vercel MCP Server (Official)
 
-Vercel's official remote MCP with OAuth, at `https://mcp.vercel.com`:
+Vercel's official remote MCP with OAuth, at `https://mcp.vercel.com` (Streamable HTTP; supported clients only, Claude Code included):
 
 ```bash
 claude mcp add --transport http vercel https://mcp.vercel.com
@@ -42,19 +44,34 @@ claude mcp add --transport http vercel https://mcp.vercel.com
 /mcp     # authenticate via OAuth
 ```
 
-Capabilities (per Vercel docs, June 2026): search Vercel documentation, **manage teams/projects/deployments**, and analyze deployment logs. Public docs-search tools work without auth; management tools require the OAuth login. It grants the agent the same access as your Vercel user account, so keep human confirmation on for deploy/change operations.
+Capabilities (per Vercel docs, September 2026): search Vercel documentation, **manage projects and deployments**, analyze deployment logs, and query Web Analytics (visitors, page views, custom events). The exact tool list depends on your OAuth grant and team permissions — `/mcp` shows what connected. It grants the agent **the same access as your Vercel user account**, so keep human confirmation on for deploy/change operations (a `permissions.ask` rule on the server's write tools — [Chapter 4](04-permissions.md)). `npx add-mcp https://mcp.vercel.com` configures the server for every supported agent on the machine at once.
 
-Separately, there's an official Vercel plugin in the Claude Code marketplace — note it is **CLI-based, not MCP-based**: it requires the Vercel CLI (`npm i -g vercel` + `vercel login`) and ships the `/deploy`, `/vercel-logs`, and `/vercel-setup` commands:
+## 14.3: Vercel Agent Skills (cherry-pick)
 
+[`vercel-labs/agent-skills`](https://github.com/vercel-labs/agent-skills) (active as of October 2026) ships nine standalone skills, installable with the standard skills CLI ([Chapter 8](08-skills.md#installing-community-skills)):
+
+```bash
+npx skills add vercel-labs/agent-skills --skill react-best-practices --yes   # one skill
+npx skills add vercel-labs/agent-skills                                       # all nine
 ```
-/plugin install vercel@claude-plugins-official
-```
 
-The plugin (Vercel CLI) and the MCP server are different mechanisms and can coexist; for most setups pick one to avoid overlapping capabilities. Vercel also promotes a newer, larger plugin installed via its own skills CLI — `npx plugins add vercel/vercel-plugin` (28 skills, 3 agents, commands like `/vercel-plugin:deploy`) — see [vercel.com/docs/agent-resources/vercel-plugin](https://vercel.com/docs/agent-resources/vercel-plugin).
+| Skill (directory) | What it provides (from its SKILL.md) |
+|-------------------|--------------------------------------|
+| `react-best-practices` | React/Next.js performance rules from Vercel Engineering — 70 rules in 8 categories, used when writing, reviewing, or refactoring React code |
+| `web-design-guidelines` | Reviews UI code against the Web Interface Guidelines ("review my UI", "check accessibility") |
+| `composition-patterns` | React composition patterns: compound components, render props, context providers; React 19 API changes |
+| `react-view-transitions` | React View Transition API for page/route/shared-element animations, incl. Next.js |
+| `react-native-skills` | React Native / Expo performance, lists, animations, native modules |
+| `deploy-to-vercel` | Deploys on request; **always a preview deployment unless production is explicitly asked for** |
+| `vercel-cli-with-tokens` | Vercel CLI with token-based auth (no interactive `vercel login`) — CI and agent environments |
+| `vercel-optimize` | Metrics-first cost/performance audit of a deployed project (Function invocations, caching, Core Web Vitals) |
+| `writing-guidelines` | Reviews docs/prose against Vercel's writing guidelines |
 
-## 14.3: Custom Deploy Skill
+Default for a Next.js app: `react-best-practices` + `web-design-guidelines`. `react-best-practices` also exists inside the plugin (14.1) — don't install both copies.
 
-`.claude/skills/deploy/SKILL.md`:
+## 14.4: Custom Deploy Skill
+
+If you prefer a project-specific gate over the plugin's `/vercel-plugin:deploy`, `.claude/skills/deploy/SKILL.md`:
 
 ```yaml
 ---
@@ -75,12 +92,13 @@ Deploy the project to Vercel: $ARGUMENTS
 7. Report deployment URL and status
 ```
 
-`disable-model-invocation: true` matters here: you decide when to deploy, never Claude.
+`disable-model-invocation: true` matters here: you decide when to deploy, never Claude. (Requires the Vercel CLI authenticated on the machine; in CI use token auth — see the `vercel-cli-with-tokens` skill.)
 
 ---
 
 **Sources:**
-- [Vercel MCP (official docs)](https://vercel.com/docs/agent-resources/vercel-mcp)
+- [Vercel Plugin for AI coding agents (Vercel docs)](https://vercel.com/docs/agent-resources/vercel-plugin) · [vercel/vercel-plugin](https://github.com/vercel/vercel-plugin) · [anthropics/claude-plugins-official marketplace](https://github.com/anthropics/claude-plugins-official)
+- [Vercel MCP (Vercel docs)](https://vercel.com/docs/agent-resources/vercel-mcp)
 - [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills)
 
 **Next:** [Chapter 15: Reference →](15-reference.md)
