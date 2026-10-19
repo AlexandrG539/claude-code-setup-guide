@@ -93,7 +93,7 @@ A **routine** is a saved prompt + repositories + connectors that runs as a cloud
 
 Facts that shape how you write the prompt:
 
-- Routines run **autonomously as full cloud sessions with no permission prompts** — there is no permission-mode picker, and every included connector tool, including writes, runs without asking. Scope repositories, the environment's network level, and connectors to what the routine needs; remove connectors you don't need (all are included by default).
+- Routines run **autonomously as full cloud sessions with no permission prompts** (the documented exception: some artifact-publishing actions still ask) — there is no permission-mode picker, and every included connector tool, including writes, runs without asking. Scope repositories, the environment's network level, and connectors to what the routine needs; remove connectors you don't need (all are included by default).
 - The prompt must be self-contained and say what success looks like; Claude pushes to `claude/`-prefixed branches unless told otherwise, so protect branches with GitHub rules.
 - Routines belong to your individual claude.ai account: commits, PRs, and connector actions appear as **you**.
 - Connectors are the claude.ai integrations on your account. Servers added with `claude mcp add` live on your machine and are **not** available; for a one-repo routine, a committed `.mcp.json` works.

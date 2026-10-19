@@ -295,6 +295,7 @@ Create a new feature branch for: $ARGUMENTS
 **Sources (official):**
 - [Skills](https://code.claude.com/docs/en/skills) — frontmatter reference, bundled skills, synced skills, listing budget
 - [Commands reference (bundled skills)](https://code.claude.com/docs/en/commands)
+- [vercel-labs/skills — the `npx skills` CLI README (flags, install paths, symlink vs copy)](https://github.com/vercel-labs/skills)
 - [Review locally with /code-review](https://code.claude.com/docs/en/code-review-local)
 - [Agent Skills specification](https://agentskills.io/specification)
 - Official guidance (blog): [The new rules of context engineering (July 2026)](https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/)
