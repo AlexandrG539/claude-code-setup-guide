@@ -1,5 +1,5 @@
 ---
-description: "Hooks: all ~30 lifecycle events, the five hook types, and a ready-to-use settings.json with auto-format, file protection, branch protection, and notifications. Read when a rule must be enforced every time — hooks are deterministic; CLAUDE.md prose is advisory."
+description: "Hooks: all 33 lifecycle events, the five hook types, handler fields (if, timeout, onFailure, async), stdin/stdout contract, and a tested settings.json with auto-format, file protection, branch protection (worktree-safe), and notifications. Read when a rule must be enforced every time — hooks are deterministic; CLAUDE.md prose is advisory."
 read_when:
   - "always — core chapter, must-hold rules belong in hooks, not prose"
 topics: [hooks, lifecycle-events, automation, enforcement, settings-json]
@@ -13,7 +13,7 @@ claude_code_version: "2.1.303"
 
 Hooks execute at specific lifecycle events. They are NOT AI — they run deterministically every time. This is what makes them powerful: formatting will always happen, not just when Claude "remembers" to do it.
 
-**Rule of thumb:** if it's a suggestion, use CLAUDE.md. If it's a requirement, use a hook.
+**Rule of thumb:** if it's a suggestion, use CLAUDE.md. If it's a requirement, use a hook (or a [permission rule](04-permissions.md)).
 
 ## Hook Types
 
@@ -22,47 +22,48 @@ Hooks support **five execution types**:
 | Type | What It Does | Use Case |
 |------|-------------|----------|
 | `command` | Shell command (most common) | Formatting, linting, blocking, logging |
-| `prompt` | Single-turn LLM evaluation | Judgment calls — "is this command safe?" |
-| `agent` | Multi-turn subagent with tools (experimental) | Complex verification — "review this diff" |
-| `http` | POST to HTTP endpoint | Webhooks — notify Slack, trigger CI |
-| `mcp_tool` | Call an MCP server tool | Reuse existing MCP integrations as hook actions |
+| `prompt` | Single-turn LLM evaluation; the model answers `{"ok": true|false, "reason": "…"}` | Judgment calls — "is this command safe?", "are all tasks done?" |
+| `agent` | Multi-turn subagent with Read/Grep/Glob (experimental); same `{ok, reason}` answer, up to 50 turns | Complex verification — "do the tests actually pass?" |
+| `http` | POST the event JSON to an endpoint; the response body uses the hook JSON output format | Your own validation/audit service |
+| `mcp_tool` | Call a tool on a configured MCP server | Reuse existing MCP integrations as hook actions |
 
 ## Hook Events
 
-The full official event list as of July 2026:
+The official event table as of October 2026 lists **33 events** (the guide's July 2026 revision said 30):
 
 | Event | When It Fires |
 |-------|--------------|
-| `SessionStart` | Session begins or resumes (matchers: `startup`, `resume`, `clear`, `compact`, `fork` — `fork` fires for `--fork-session`, the `/fork` background copy, or `/branch`; before 2.1.214 forked sessions reported `resume`) |
-| `Setup` | On `--init` or `--maintenance` |
-| `UserPromptSubmit` | When you press Enter — inject context, validate, log |
-| `UserPromptExpansion` | When a prompt is expanded (commands/skills) |
-| `PreToolUse` | Before a tool executes — block, validate, extend permissions |
-| `PermissionRequest` | When a permission dialog would show — auto-allow/deny |
-| `PermissionDenied` | After a permission is denied |
-| `PostToolUse` | After a tool completes — format, typecheck |
+| `SessionStart` | Session begins or resumes (matchers: `startup`, `resume`, `clear`, `compact`, `fork`) |
+| `Setup` | `claude --init-only`, or `--init` / `--maintenance` in `-p` mode (matchers `init`, `maintenance`) — one-time preparation in CI |
+| `UserPromptSubmit` | A prompt is submitted, before Claude processes it — also for `/loop` and scheduled-task turns, background-subagent reports, and cross-session messages. Since 2.1.299 it runs **before** a skill or slash command expands, so a block also stops the skill's embedded shell commands. Default timeout 30 s |
+| `UserPromptExpansion` | A typed command/skill expands into a prompt (can block the expansion) |
+| `PreToolUse` | Before a tool executes — block, validate, rewrite input, extend permissions |
+| `PermissionRequest` | When a tool call needs a permission decision — allow/deny via JSON (exit 2 is **not** honored here; `agent` hooks are rejected on this event since 2.1.280) |
+| `PermissionDenied` | After auto mode denies a tool call (`hookSpecificOutput.retry: true` lets Claude retry) |
+| `PostToolUse` | After a tool succeeds — format, typecheck (cannot block; exit 2 shows stderr to Claude) |
 | `PostToolUseFailure` | After a tool fails |
-| `PostToolBatch` | After a batch of parallel tool calls |
-| `Notification` | When Claude needs attention — desktop notifications |
-| `MessageDisplay` | When a message is displayed |
-| `SubagentStart` / `SubagentStop` | Subagent lifecycle |
-| `TaskCreated` / `TaskCompleted` | Shared task list items (exit 2 blocks creation/completion) |
-| `TeammateIdle` | Agent-team teammate about to go idle (exit 2 sends feedback, keeps it working) |
-| `Stop` | When Claude finishes responding — final verification |
-| `StopFailure` | When a stop handler fails |
-| `InstructionsLoaded` | CLAUDE.md / rules load — debug which instruction files load and why |
-| `ConfigChange` | Settings modified mid-session |
-| `CwdChanged` | Working directory changed (`/cd`) |
-| `DirectoryAdded` | A new working directory registered mid-session via `/add-dir` or the SDK (2.1.219+, per the changelog; not yet in the hooks reference) |
-| `FileChanged` | Watched file changed |
-| `WorktreeCreate` / `WorktreeRemove` | Git worktree lifecycle |
-| `PreCompact` / `PostCompact` | Around context compaction — preserve/re-inject state |
-| `Elicitation` / `ElicitationResult` | Structured user-input requests |
-| `SessionEnd` | Session terminates (matchers: `clear`, `resume`, `logout`, `prompt_input_exit`, `bypass_permissions_disabled`, `other`) |
+| `PostToolBatch` | After a batch of parallel tool calls, before the next model call (can stop the loop) |
+| `Notification` | Claude Code sends a notification (matchers: `permission_prompt`, `idle_prompt`, `auth_success`, `agent_needs_input`, `agent_completed`, elicitation and quota types) |
+| `MessageDisplay` | While assistant text is displayed |
+| `SubagentStart` / `SubagentStop` | Subagent lifecycle (matcher = agent type) |
+| `TaskCreated` / `TaskCompleted` | Shared task-list items (exit 2 blocks creation/completion) |
+| `TeammateIdle` | Agent-team teammate about to go idle (exit 2 keeps it working) |
+| `Stop` | Claude finishes responding — final verification (8-continuation cap; `/goal` is a built-in session-scoped prompt Stop hook) |
+| `StopFailure` | Turn ends on an API error (matcher = error type) |
+| `InstructionsLoaded` | A CLAUDE.md or rules file is loaded — debug which instruction files load and why |
+| `ConfigChange` | A settings file changes mid-session (can block, except `policy_settings`) |
+| `CwdChanged` | Working directory changes (`cd`, `/cd`) |
+| `DirectoryAdded` | A working directory is added via `/add-dir` or the SDK (matchers `slash_command`, `register_repo_root`) |
+| `FileChanged` | A watched file changes on disk (matcher = filenames) |
+| `WorktreeCreate` / `WorktreeRemove` | Worktree lifecycle for `--worktree`, `isolation: worktree`, background sessions (replaces default git behavior) |
+| `PreCompact` / `PostCompact` | Around context compaction (`PreCompact` can block) |
+| `PreModelSwitch` / `PostModelSwitch` | Before a requested model switch (can block; matcher = canonical target model) / after any model change (2.1.251+) |
+| `Elicitation` / `ElicitationResult` | MCP server requests user input / user responded |
+| `SessionEnd` | Session terminates (matchers: `clear`, `resume`, `logout`, `prompt_input_exit`, `other` — `bypass_permissions_disabled` was removed in 2.1.234; all SessionEnd hooks share a 1.5 s budget) |
 
 ## Configuration
 
-Hooks go in `settings.json` (project or global), or use the interactive `/hooks` UI:
+Hooks go in `settings.json` (project, local, or user), in a plugin, or in skill/subagent frontmatter; `/hooks` is a read-only browser showing each hook and where it came from.
 
 ```json
 {
@@ -79,13 +80,36 @@ Hooks go in `settings.json` (project or global), or use the interactive `/hooks`
 }
 ```
 
-- `matcher`: tool name pattern (`"Edit|Write"`, `"Bash"`, `"*"` for all, `""` for no-tool events). Matchers use **canonical tool names**.
-- Hook input arrives as **JSON on stdin** with fields like `tool_name`, `tool_input.file_path`, `tool_input.command`.
-- Exit code 0 = success. Stdout is parsed for JSON output fields (`continue`, `decision: block`, `permissionDecision: allow|deny|ask|defer`, `updatedInput`, `additionalContext`, …); for most events plain stdout goes only to the debug log, but for `UserPromptSubmit`, `UserPromptExpansion`, and `SessionStart` it is **added to Claude's context**.
-- Exit code 2 = block + feed stderr back to Claude as feedback (on blockable events; e.g. `SessionStart`, `Notification`, `PostToolUse` can't be blocked). Exit code 1 does **not** block — Claude Code treats it as a non-blocking error and proceeds.
-- `${CLAUDE_PROJECT_DIR}` is officially documented: use it to reference hook scripts relative to the project root; it's also exported into the hook process environment.
+**Matchers.** A matcher made only of letters, digits, `_`, `-`, spaces, `,` and `|` is an exact name or list (`Bash`, `Edit|Write`, `Edit, Write`). Anything else is an **unanchored JavaScript regex** (`mcp__memory__.*`, `^Edit$`). `"*"`, `""`, or omitting it matches all. Use canonical tool names; `Bash|PowerShell` covers both shell tools (Windows routes shell commands through PowerShell where that tool is enabled).
+
+**Handler fields** (all types unless noted):
+
+| Field | Meaning |
+|-------|---------|
+| `if` | One permission rule (`"Bash(git *)"`, `"Edit(**/src/**)"`) that filters when the handler runs; tool events only; **best-effort** — not a substitute for deny rules |
+| `timeout` | Seconds; defaults 600 (`command`/`http`/`mcp_tool`, lowered to 30 on `UserPromptSubmit`/model-switch events), 30 (`prompt`), 60 (`agent`) |
+| `onFailure` | `"block"` makes a hook that can't start, times out, or exits with an unexpected code **block the action** instead of letting it through (`command`/`http`, 2.1.295+). Set it on policy hooks |
+| `async` / `asyncRewake` | `command` only: run in the background without blocking (`asyncRewake` wakes Claude on exit 2) |
+| `args` | Exec form: `command` is the executable, `args` the argument vector, no shell — preferred when the command references `${CLAUDE_PROJECT_DIR}` |
+| `shell` | `"bash"` or `"powershell"` for shell form. Shell form runs via `sh -c` on macOS/Linux — write POSIX sh, not bash (no `<<<`, no arrays) |
+| `once` | Remove after the first successful run — honored only in skill frontmatter |
+| `statusMessage` | Custom spinner text while the hook runs |
+
+**Input** arrives as JSON on stdin (or as the HTTP POST body): `session_id`, `transcript_path`, `cwd`, `scratchpad_dir` (2.1.257+), `permission_mode`, `hook_event_name`, plus event fields such as `tool_name`, `tool_input.file_path`, `tool_input.command`, and on `Stop` `stop_hook_active` and `last_assistant_message`.
+
+**Output:**
+
+- Exit 0 = success. Stdout that is a single JSON object is parsed for fields (`continue`, `decision: "block"`, `hookSpecificOutput.permissionDecision: allow|deny|ask|defer`, `updatedInput`, `additionalContext`, …). Plain stdout goes to the debug log for most events but is **added to Claude's context** for `UserPromptSubmit`, `UserPromptExpansion`, `SessionStart`, and `PostModelSwitch`. Context strings and plain stdout are capped at 10,000 characters (overflow is written to a file).
+- Exit 2 = block + feed stderr back to Claude (on blockable events: `PreToolUse`, `UserPromptSubmit`, `Stop`, `PreCompact`, `PreModelSwitch`, …; not `PostToolUse`, `Notification`, `SessionStart`, `PermissionRequest`).
+- Any other exit code (including 1) is a **non-blocking error** — the action proceeds unless the handler has `onFailure: "block"`.
+- `${CLAUDE_PROJECT_DIR}` is the project root where the session started and is exported to the hook. **Inside a worktree it stays at the original root**; read the `cwd` stdin field for the directory Claude is actually working in.
+- `SessionStart`, `Setup`, `CwdChanged`, and `FileChanged` hooks can append `export VAR=…` lines to the file named by `$CLAUDE_ENV_FILE` to set variables for later Bash commands.
+
+Hooks declared in a skill's frontmatter register when the skill is invoked and persist for the session (`once: true` to remove after the first success); hooks in a subagent's frontmatter run only while that subagent runs (`Stop` becomes `SubagentStop`). `"disableAllHooks": true` turns everything off; `allowedHttpHookUrls` allowlists `http` endpoints; `allowManagedHooksOnly` (managed settings) blocks all non-managed hooks.
 
 ## Recommended Hook Configuration
+
+Tested 2026-10-19 under `/bin/sh` (dash) with sample stdin, including the branch-protection hook inside a git worktree.
 
 ```json
 {
@@ -116,7 +140,7 @@ Hooks go in `settings.json` (project or global), or use the interactive `/hooks`
         "hooks": [
           {
             "type": "command",
-            "command": "cmd=$(jq -r '.tool_input.command // empty'); branch=$(cd \"$CLAUDE_PROJECT_DIR\" && git rev-parse --abbrev-ref HEAD 2>/dev/null); if echo \"$cmd\" | grep -qE '^git commit' && echo \"$branch\" | grep -qE '^(main|master|dev)$'; then echo \"BLOCKED: Never commit directly on $branch. Create a feature branch first.\" >&2; exit 2; fi; if echo \"$cmd\" | grep -qE 'git push.*(origin )?(main|master|dev)( |$)'; then echo \"BLOCKED: Never push directly to $branch. Merge via PR only.\" >&2; exit 2; fi"
+            "command": "in=$(cat); cmd=$(printf '%s' \"$in\" | jq -r '.tool_input.command // empty'); d=$(printf '%s' \"$in\" | jq -r '.cwd // empty'); branch=$(git -C \"${d:-.}\" rev-parse --abbrev-ref HEAD 2>/dev/null); if echo \"$cmd\" | grep -qE '^git commit' && echo \"$branch\" | grep -qE '^(main|master|dev)$'; then echo \"BLOCKED: Never commit directly on $branch. Create a feature branch first.\" >&2; exit 2; fi; if echo \"$cmd\" | grep -qE 'git push.*(origin )?(main|master|dev)( |$)'; then echo \"BLOCKED: Never push directly to main/master/dev. Merge via PR only.\" >&2; exit 2; fi"
           }
         ]
       }
@@ -134,7 +158,7 @@ Hooks go in `settings.json` (project or global), or use the interactive `/hooks`
     ],
     "Notification": [
       {
-        "matcher": "",
+        "matcher": "permission_prompt|idle_prompt",
         "hooks": [
           {
             "type": "command",
@@ -153,15 +177,19 @@ Hooks go in `settings.json` (project or global), or use the interactive `/hooks`
 |------|---------|--------|
 | PostToolUse (prettier) | After any file edit | Auto-format (ts, tsx, js, jsx, mjs, css, json, md) |
 | PreToolUse (file protection) | Before any write | Block writes to .env, lockfiles, .git, node_modules, build dirs |
-| PreToolUse (branch protection) | Before git commit/push | Block commits on protected branches and direct pushes |
+| PreToolUse (branch protection) | Before git commit/push | Block commits on protected branches and direct pushes — reads the branch from the stdin `cwd`, so it is correct inside `claude -w` worktrees (a version using `$CLAUDE_PROJECT_DIR` blocked commits on feature branches in worktrees) |
 | Stop (console.log scanner) | When Claude finishes | Scan modified files for leftover debug statements |
-| Notification | When Claude needs input | Desktop notification (Linux/macOS) |
+| Notification | Permission prompt waiting ~6 s or idle ~60 s | Desktop notification — `notify-send` needs a notification daemon (not SSH/containers); `osascript` needs Script Editor notification permission, otherwise both fail silently |
 
-**Blocking-hook shell pattern (important):** read stdin with command substitution (`fp=$(jq -r …)`) and call `exit 2` at the top level, as above. Do **not** pipe stdin into a group — `jq … | { read fp; …; exit 2; } || true` exits only the pipeline's subshell, and the trailing `|| true` rewrites the status to 0, so the hook prints `BLOCKED` but never actually blocks. (Verified 2026-07-07; earlier revisions of this guide shipped the broken form.)
+Why branch protection still matters: in auto mode the classifier **allows pushes to any branch of the current repository, including the default branch, by default**. Pair this hook with `permissions.ask` rules for `Bash(git push *)` / `Bash(gh pr create *)` if you want a human checkpoint ([Chapter 4](04-permissions.md)).
+
+**Blocking-hook shell pattern (important):** read stdin once (`in=$(cat)`) or with command substitution (`fp=$(jq -r …)`) and call `exit 2` at the top level, as above. Do **not** pipe stdin into a group — `jq … | { read fp; …; exit 2; } || true` exits only the pipeline's subshell, and the trailing `|| true` rewrites the status to 0, so the hook prints `BLOCKED` but never blocks. For policy hooks add `"onFailure": "block"` (2.1.295+) so a missing `jq` or a typo in the command fails closed instead of open.
 
 ## Advanced Hook Types
 
 ### LLM-Based Review (type: "prompt")
+
+The model receives your prompt plus the hook input (`$ARGUMENTS`) and must answer `{"ok": true}` or `{"ok": false, "reason": "…"}`. Write the prompt as a rule or a condition, not as output instructions. On `PreToolUse`, `ok: false` denies the call and **ends the turn** unless `continueOnBlock: true` feeds the reason back to Claude instead:
 
 ```json
 {
@@ -172,7 +200,8 @@ Hooks go in `settings.json` (project or global), or use the interactive `/hooks`
         "hooks": [
           {
             "type": "prompt",
-            "prompt": "Review this bash command for safety. Is it destructive or dangerous? If yes, output BLOCK and explain why. If safe, output ALLOW."
+            "prompt": "Block any Bash command that is destructive or irreversible (deletes data, force-pushes, drops tables, rewrites history). Command: $ARGUMENTS",
+            "continueOnBlock": true
           }
         ]
       }
@@ -181,7 +210,11 @@ Hooks go in `settings.json` (project or global), or use the interactive `/hooks`
 }
 ```
 
+On `Stop`, `ok: false` keeps Claude working with the reason as its next instruction (`/goal <condition>` sets up exactly this without config). At most 12 prompt/agent hooks of one event run at a time (2.1.302+).
+
 ### Agent-Based Verification (type: "agent")
+
+Same answer schema, but the verifier can read files and run searches (up to 50 turns, 60 s default timeout — raise `timeout` for real test runs). On `ok: false` the reason is fed back and the turn continues:
 
 ```json
 {
@@ -192,7 +225,8 @@ Hooks go in `settings.json` (project or global), or use the interactive `/hooks`
         "hooks": [
           {
             "type": "agent",
-            "prompt": "Review the git diff for security vulnerabilities. Check for hardcoded secrets, SQL injection, XSS. Report findings."
+            "prompt": "Verify the current git diff introduces no hardcoded secrets, SQL built by string concatenation, or unescaped HTML output. Context: $ARGUMENTS",
+            "timeout": 180
           }
         ]
       }
@@ -201,7 +235,9 @@ Hooks go in `settings.json` (project or global), or use the interactive `/hooks`
 }
 ```
 
-### Webhook Notifications (type: "http")
+### Webhooks (type: "http") and chat notifications
+
+An `http` hook POSTs the event JSON (same shape as stdin) to your endpoint and reads the response body as hook JSON output — right for a validation or audit service you control. Header values can interpolate env vars only if listed in `allowedEnvVars`; `allowedHttpHookUrls` in settings restricts which URLs may receive hooks:
 
 ```json
 {
@@ -210,7 +246,24 @@ Hooks go in `settings.json` (project or global), or use the interactive `/hooks`
       {
         "matcher": "",
         "hooks": [
-          { "type": "http", "url": "https://hooks.slack.com/services/YOUR/WEBHOOK/URL" }
+          { "type": "http", "url": "https://hooks.example.internal/claude/stop", "timeout": 10, "headers": { "Authorization": "Bearer $HOOK_TOKEN" }, "allowedEnvVars": ["HOOK_TOKEN"] }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Chat webhooks (Slack, Discord, …) expect their own payload shape, not the hook JSON — post from a `command` hook instead (untested against Slack; adapt the body to your service):
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          { "type": "command", "command": "curl -s -X POST -H 'Content-type: application/json' -d '{\"text\":\"Claude Code finished a task\"}' \"$SLACK_WEBHOOK_URL\" >/dev/null 2>&1 || true", "async": true }
         ]
       }
     ]
@@ -220,27 +273,29 @@ Hooks go in `settings.json` (project or global), or use the interactive `/hooks`
 
 ## Hooks and Permissions
 
-- Deny/ask permission rules are evaluated regardless of hook output — a hook cannot un-deny.
-- A hook exiting 2 blocks the call even when an allow rule matches.
-- Pattern: allow `Bash` broadly, then a PreToolUse hook rejects the handful of commands you never want.
+- Deny/ask permission rules are evaluated regardless of hook output — a hook cannot un-deny, and a hook `allow` cannot skip MCP `requiresUserInteraction` or plan-mode prompts.
+- A hook exiting 2 blocks the call even when an allow rule matches; since 2.1.288 a `PreToolUse` hook that fails to match or serialize its input blocks the call rather than being skipped.
+- The `if` filter is best-effort (subshells, `$()`, variables) — enforce hard allow/deny with permission rules, use hooks for the logic rules can't express.
+- Auto mode (the default starting mode since 2.1.283) suspends broad allow rules such as `Bash(*)` — see [Chapter 4](04-permissions.md). Hooks keep working in every mode, which is why must-hold rules belong here.
 
 ## Hook Design Best Practices
 
-1. **Always end shell hooks with `|| true`** — prevents hook failures from blocking normal operation.
-2. **Use exit code 2 to block** — stderr becomes feedback to Claude.
-3. **Use `jq` for JSON parsing** of stdin.
-4. **Keep `command` hooks fast** — they run synchronously.
-5. **Use `prompt`/`agent` hooks sparingly** — they consume tokens and add latency.
-6. **Test hooks manually first:**
+1. **End non-policy shell hooks with `|| true`** (formatters, scanners, notifications) so a tool failure never blocks work. Policy hooks do the opposite: `exit 2` to block, `onFailure: "block"` to fail closed.
+2. **Use `jq` for JSON parsing** of stdin; read stdin once if you need several fields.
+3. **Keep `command` hooks fast** — they run synchronously unless `async: true`; `UserPromptSubmit` hooks stall every prompt.
+4. **Use `prompt`/`agent` hooks sparingly** — they consume tokens and add latency; prefer `/goal` for a one-off completion condition.
+5. **Test hooks before enabling them**, with the same shell Claude Code uses:
    ```bash
-   echo '{"tool_input":{"file_path":"src/index.ts"}}' | jq -r '.tool_input.file_path'
+   echo '{"tool_input":{"command":"git push origin main"},"cwd":"'"$PWD"'"}' | sh -c '<paste the command field>'; echo "exit=$?"
    ```
-7. **Enterprise:** `allowManagedHooksOnly` in managed settings blocks all non-managed hooks.
+6. **Debug:** `claude --debug` writes per-hook execution details (matched hooks, duration, exit code) to `~/.claude/debug/<session-id>.txt`; `/hooks` shows which settings file a hook came from.
+7. **Enterprise:** `allowManagedHooksOnly` in managed settings blocks all non-managed hooks; `disableAllHooks` at lower levels cannot disable managed hooks.
 
 ---
 
 **Sources (official):**
 - [Hooks guide](https://code.claude.com/docs/en/hooks-guide)
-- [Hooks reference (all events, payloads)](https://code.claude.com/docs/en/hooks)
+- [Hooks reference (all events, payloads, exit codes, prompt/agent/http hooks)](https://code.claude.com/docs/en/hooks)
+- [Permission modes — what auto mode allows by default](https://code.claude.com/docs/en/permission-modes)
 
 **Next:** [Chapter 8: Skills & Commands →](08-skills.md)
