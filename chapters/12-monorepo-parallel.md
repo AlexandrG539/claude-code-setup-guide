@@ -4,8 +4,8 @@ read_when:
   - "the project is a monorepo (multiple packages/apps in one repo)"
   - "running several Claude sessions in parallel on one repo"
 topics: [monorepo, worktrees, parallel-sessions, claude-md-hierarchy, tmux]
-verified: 2026-07-28
-claude_code_version: "2.1.220"
+verified: 2026-10-19
+claude_code_version: "2.1.303"
 ---
 
 # Chapter 12: Monorepos & Parallel Workflows

@@ -4,8 +4,8 @@ read_when:
   - "looking up a command, CLI flag, keyboard shortcut, or model alias"
   - "troubleshooting: context pressure, ignored CLAUDE.md, hooks not firing, MCP or plugin failures, slow performance"
 topics: [reference, commands, cli-flags, keyboard-shortcuts, models, troubleshooting]
-verified: 2026-07-28
-claude_code_version: "2.1.220"
+verified: 2026-10-19
+claude_code_version: "2.1.303"
 ---
 
 # Chapter 15: Reference — Shortcuts, Commands, CLI Flags, Models, Troubleshooting

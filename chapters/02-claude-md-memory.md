@@ -3,8 +3,8 @@ description: "Writing CLAUDE.md project memory: content rules, copy-paste templa
 read_when:
   - "always — core chapter, needed for every project's initial setup"
 topics: [claude-md, memory, agents-md, auto-memory, templates, init]
-verified: 2026-07-28
-claude_code_version: "2.1.220"
+verified: 2026-10-19
+claude_code_version: "2.1.303"
 ---
 
 # Chapter 2: CLAUDE.md & Memory

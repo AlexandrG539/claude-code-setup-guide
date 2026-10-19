@@ -1,7 +1,7 @@
 # Claude Code: Complete Configuration Guide (July 2026)
 
 > A comprehensive, tech-stack-agnostic guide for configuring Claude Code from scratch — written to be **executed by a Claude agent** as well as read by humans (see [For Agents](#for-agents-self-configuration-procedure)).
-> Verified against official Anthropic documentation, the official changelog, and live package registries on **2026-07-28** (Claude Code **2.1.220**; default model is **Claude Sonnet 5** on Pro/Team Standard/Enterprise seats, **Opus 5** on Max/Team Premium/API accounts).
+> Verified against official Anthropic documentation, the official changelog, and live package registries on **2026-10-19** (Claude Code **2.1.303**; default model is **Claude Sonnet 5** on Pro/Team Standard/Enterprise seats, **Opus 5** on Max/Team Premium/API accounts).
 
 The guide is split into chapters. Each chapter's YAML frontmatter states what it covers, when to read it, and the version it was verified against. Machine-readable index: [`llms.txt`](llms.txt).
 

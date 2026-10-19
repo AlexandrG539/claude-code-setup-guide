@@ -5,8 +5,8 @@ read_when:
   - "heavy exploration or log-reading floods the main context"
   - "looking up subagent frontmatter fields or troubleshooting unused agents"
 topics: [subagents, agents, delegation, frontmatter, worktree-isolation, templates]
-verified: 2026-07-28
-claude_code_version: "2.1.220"
+verified: 2026-10-19
+claude_code_version: "2.1.303"
 ---
 
 # Chapter 9: Subagents — Isolated Workers

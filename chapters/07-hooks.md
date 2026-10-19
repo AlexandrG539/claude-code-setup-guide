@@ -3,8 +3,8 @@ description: "Hooks: all ~30 lifecycle events, the five hook types, and a ready-
 read_when:
   - "always — core chapter, must-hold rules belong in hooks, not prose"
 topics: [hooks, lifecycle-events, automation, enforcement, settings-json]
-verified: 2026-07-28
-claude_code_version: "2.1.220"
+verified: 2026-10-19
+claude_code_version: "2.1.303"
 ---
 
 # Chapter 7: Hooks — Deterministic Automation

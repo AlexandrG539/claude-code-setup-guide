@@ -5,8 +5,8 @@ read_when:
   - "building programmatic agents or CI bots with the Agent SDK"
   - "connecting agents across tools or vendors (MCP, A2A)"
 topics: [agent-teams, workflows, ultracode, background-agents, agent-sdk, a2a, orchestration]
-verified: 2026-07-28
-claude_code_version: "2.1.220"
+verified: 2026-10-19
+claude_code_version: "2.1.303"
 ---
 
 # Chapter 10: Agent Teams, Workflows & Multi-Agent Networks

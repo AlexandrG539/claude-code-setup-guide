@@ -3,8 +3,8 @@ description: "Permission rules (allow/ask/deny syntax, evaluation order, compoun
 read_when:
   - "always — core chapter, set permissions before installing anything"
 topics: [permissions, permission-modes, plan-mode, auto-mode, sandbox, settings-json]
-verified: 2026-07-28
-claude_code_version: "2.1.220"
+verified: 2026-10-19
+claude_code_version: "2.1.303"
 ---
 
 # Chapter 4: Permissions, Permission Modes & Sandboxing

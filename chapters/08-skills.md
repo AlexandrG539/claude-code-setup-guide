@@ -5,8 +5,8 @@ read_when:
   - "a CLAUDE.md section has grown into a procedure rather than a fact"
   - "looking up bundled skills or SKILL.md frontmatter fields"
 topics: [skills, slash-commands, skill-md, frontmatter, templates]
-verified: 2026-07-28
-claude_code_version: "2.1.220"
+verified: 2026-10-19
+claude_code_version: "2.1.303"
 ---
 
 # Chapter 8: Skills & Slash Commands

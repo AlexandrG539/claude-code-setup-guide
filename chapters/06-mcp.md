@@ -4,8 +4,8 @@ read_when:
   - "project needs external services: databases, browsers, issue trackers, documentation, deployment platforms"
   - "an MCP server misbehaves or its tools seem missing"
 topics: [mcp, tool-search, transports, scopes, servers]
-verified: 2026-07-28
-claude_code_version: "2.1.220"
+verified: 2026-10-19
+claude_code_version: "2.1.303"
 ---
 
 # Chapter 6: MCP Servers — External Service Connections
