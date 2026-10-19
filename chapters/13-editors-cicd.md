@@ -33,7 +33,7 @@ The official plugin runs the `claude` command in the IDE's integrated terminal a
 
 ### Cloud ↔ terminal
 
-`/teleport` (alias `/tp`) pulls a cloud session into your terminal (fetches branch + conversation); `/remote-control` (alias `/rc`) lets you continue a local session from another device. Both need a claude.ai subscription (Pro, Max, Team, Enterprise); API keys are not supported, and on Team/Enterprise an Owner must first enable the Remote Control toggle in admin settings. Details in [Chapter 17](17-cloud-sessions-routines.md).
+`/teleport` (alias `/tp`) pulls a cloud session into your terminal (fetches branch + conversation); `/remote-control` (alias `/rc`) lets you continue a local session from another device. Both need a claude.ai subscription (Pro, Max, Team, Enterprise); API keys are not supported, and on Team/Enterprise an Owner must first enable Remote Control in admin settings (that toggle governs `/remote-control`; `/teleport` needs only the subscription). Details in [Chapter 17](17-cloud-sessions-routines.md).
 
 ## CI/CD Integration
 
@@ -107,7 +107,7 @@ jobs:
           claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
 ```
 
-Two lines decide where the review goes: without `--comment` Claude posts nothing (findings only appear in the run log), and the `claude_args` allowlist is what makes the action start the MCP server that posts inline comments — keep it even though the skill's own `allowed-tools` names the same tool. Claude skips drafts, closed PRs, trivial/automated PRs, and PRs it already commented on. On public repos, fork PRs get no secrets, so reviews run only for same-repo branches.
+Two lines decide where the review goes: without `--comment` Claude posts nothing (findings only appear in the run log), and the `claude_args` allowlist is what makes the action start the MCP server that posts inline comments — keep it even though the skill's own `allowed-tools` names the same tool. Claude skips drafts, closed PRs, trivial/automated PRs, and PRs it already commented on.
 
 **Scheduled automation** (official sample): a plain-text prompt has **no shell or GitHub API access** until you grant tools via `--allowedTools` in `claude_args` or a `permissions.allow` rule in the `settings` input.
 

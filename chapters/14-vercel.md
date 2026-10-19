@@ -36,7 +36,7 @@ Notes: the plugin ships **no Next.js skills** — Next.js has its own version-ma
 
 ## 14.2: Vercel MCP Server (Official)
 
-Vercel's official remote MCP with OAuth, at `https://mcp.vercel.com` (Streamable HTTP; supported clients only, Claude Code included):
+Vercel's official remote MCP with OAuth, at `https://mcp.vercel.com` (Streamable HTTP; Claude Code is on Vercel's supported-clients list):
 
 ```bash
 claude mcp add --transport http vercel https://mcp.vercel.com
@@ -48,7 +48,7 @@ Capabilities (per Vercel docs, September 2026): search Vercel documentation, **m
 
 ## 14.3: Vercel Agent Skills (cherry-pick)
 
-[`vercel-labs/agent-skills`](https://github.com/vercel-labs/agent-skills) (active as of October 2026) ships nine standalone skills, installable with the standard skills CLI ([Chapter 8](08-skills.md#installing-community-skills)):
+[`vercel-labs/agent-skills`](https://github.com/vercel-labs/agent-skills) (active as of October 2026) ships nine skill directories (the repo README lags behind the tree), installable with the standard skills CLI ([Chapter 8](08-skills.md#installing-community-skills)):
 
 ```bash
 npx skills add vercel-labs/agent-skills --skill react-best-practices --yes   # one skill

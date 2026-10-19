@@ -17,7 +17,7 @@ Most projects need documentation beyond CLAUDE.md — architecture decisions, do
 
 Two principles drive everything below (both from official guidance):
 
-1. **Split by relevance frequency, not by topic.** Always-relevant facts load every session; everything else loads on demand.
+1. **Split by relevance frequency, not by topic** (paraphrasing the memory docs). Always-relevant facts load every session; everything else loads on demand.
 2. **Document only what the code can't say.** Anything Claude can re-derive from the codebase (directory layouts, dependency lists, code-level architecture) is a drift bomb — it duplicates a source of truth that will move without it.
 
 ## Where Each Kind of Knowledge Lives
@@ -31,7 +31,7 @@ Two principles drive everything below (both from official guidance):
 
 **Default:** don't create `docs/` until you have knowledge that fails all three earlier homes — too long for CLAUDE.md, not tied to one directory, not a procedure. A small project is often fully served by CLAUDE.md plus one or two skills. **Escape hatch:** if the repo already has human-oriented docs, don't move them — add the router and frontmatter described below on top.
 
-The official relocation signal for the CLAUDE.md → skill boundary: a CLAUDE.md section that has grown into a *procedure* rather than a *fact* (roughly 30+ lines of steps) becomes a skill. The CLAUDE.md → docs boundary: a *fact* that needs more than a few lines of explanation becomes a doc, with a one-line pointer left behind.
+The official relocation signal for the CLAUDE.md → skill boundary: a CLAUDE.md section that has grown into a *procedure* rather than a *fact* becomes a skill. The CLAUDE.md → docs boundary: a *fact* that needs more than a few lines of explanation becomes a doc, with a one-line pointer left behind.
 
 ## What Belongs in Agent Docs — and What Never Does
 
@@ -147,7 +147,7 @@ Non-derivable content only; `Current method` / `Old patterns` for evolving topic
 
 ### 2. Docs-as-code review
 
-Official guidance, verbatim for CLAUDE.md and applicable to all agent docs: give the docs an owner, check them into git, and **review changes to them like code**. Test instruction changes empirically — observe whether agent behavior actually shifts. If Claude already does something correctly without an instruction, delete the instruction or convert it to a hook.
+Official guidance (best-practices page, paraphrased; the "owner" point is from the June 2026 Steering blog) for CLAUDE.md and applicable to all agent docs: give the docs an owner, check them into git, and **review changes to them like code**. Test instruction changes empirically — observe whether agent behavior actually shifts. If Claude already does something correctly without an instruction, delete the instruction or convert it to a hook.
 
 ### 3. Deterministic checks: hooks with properly set triggers
 
@@ -273,7 +273,7 @@ Official docs name **"syncing docs after PRs merge"** as a scheduled-automation 
 doc changes and a table of what drifted, never push to main
 ```
 
-Claude then asks about the schedule, repositories, and prompt before saving. Constraints to design around (all official): Routines are a research preview on Pro/Max/Team/Enterprise and need a claude.ai login (`/schedule` is hidden with an API key or Bedrock/Vertex/Foundry auth; create routines at claude.ai/code/routines instead); runs are fresh cloud sessions that **never prompt for permission**, so scope repositories, connectors, and network access to the minimum; work is pushed to a `claude/`-prefixed branch unless your prompt says otherwise — keep branch protection on `main`; and runs don't see `~/.claude/skills/` on your machine, so `/update-docs` must be committed under `.claude/skills/`. `/schedule list|update|run` manage existing routines.
+Claude then asks about the schedule, repositories, and prompt before saving. Constraints to design around (all official): Routines are a research preview on Pro/Max/Team/Enterprise and need a claude.ai login (`/schedule` is hidden with an API key or Bedrock/Vertex/Foundry auth; create routines at claude.ai/code/routines instead); runs are fresh cloud sessions that **never prompt for permission**, so scope repositories, connectors, and network access to the minimum; work is pushed to a `claude/`-prefixed branch unless your prompt says otherwise — keep branch protection on `main`; and runs use only the skills committed to the cloned repository, so `/update-docs` must be committed under `.claude/skills/`. `/schedule list|update|run` manage existing routines.
 
 **Escape hatches:** `/loop` for a session-local cadence, a Desktop scheduled task for a local machine-bound schedule, or a CI job via `claude-code-action` ([Ch. 13](13-editors-cicd.md)) triggered on merge to main, running `/update-docs` headless — prefer this when doc updates must go through the same PR gate as code.
 

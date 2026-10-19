@@ -76,7 +76,7 @@ claude_code_version: "2.1.303"
 | `/effort [level\|auto\|status\|ultracode [on\|off]]` | Set reasoning effort (`low`…`xhigh`, `max`); `s` in the slider applies to this session only (2.1.257+); `ultracode on\|off` toggles automatic workflows without changing the level (2.1.284+) |
 | `/fast [on\|off]` | Toggle fast mode (Opus with faster output) |
 | `/output-style [style]` | List or switch output styles, e.g. `/output-style concise` (2.1.269+) |
-| `/usage` (aliases `/cost`, `/stats`) | Session cost, plan limits, prompt-cache statistics, breakdown by skill/subagent/plugin/MCP, and warnings about costly behaviors (2.1.299+) |
+| `/usage` (aliases `/cost`, `/stats`) | Session cost, plan limits, prompt-cache statistics, breakdown by skill/subagent/plugin/MCP, and flags for behaviors that account for 10%+ of recent usage (warnings about max effort, workflows, always-on context, and large tool results since 2.1.299) |
 | `/btw [question]` | Ephemeral side question — never enters context; `f` forks it into a background subagent with tools |
 | `/recap` | One-line session summary on demand |
 | `/diff` | Review the working-tree changes, including Claude's edits so far (2.1.260+; a live panel in fullscreen rendering) |
@@ -88,7 +88,7 @@ claude_code_version: "2.1.303"
 | `/cd <path>` / `/add-dir <path>` | Move the session's working directory / add another directory for file access |
 | `/sandbox` | Toggle OS-level filesystem/network sandboxing (supported platforms only) |
 | `/statusline` / `/theme` / `/config [key=value]` | UI & configuration (`/config thinking=false`, `/config model=sonnet`) |
-| `/status` | Version, model, account, connectivity, auto-mode classifier location |
+| `/status` | Version, model, account, connectivity, session kind, settings sources |
 | `/insights` | HTML report on your recent sessions, including how many prompts auto mode would have handled |
 | `/update-config [request]` | Describe a settings change and let Claude edit the right `settings.json` |
 | `/install-github-app` | Set up GitHub Actions integration interactively (github.com only) |
@@ -96,7 +96,7 @@ claude_code_version: "2.1.303"
 | `/security-review` / `/review` / `/code-review` / `/simplify` / `/verify` / `/run` | Review & verification skills — see [Chapter 8](08-skills.md#bundled-skills--commands-built-into-claude-code); `/review` is an alias of `/code-review` (2.1.223+) |
 | `/loop` / `/deep-research` / `/batch` | Recurring prompts / bundled research workflow / parallel changes across worktrees |
 
-Removed or renamed: `/checkpoints` (use `/rewind`); `/agents` wizard (edit `.claude/agents/` or ask Claude); `/ultraplan` (use plan mode); `/fork` has meant "copy into a background session" since 2.1.212, with `/subtask` as the subagent hand-off.
+Removed or renamed: `/agents` wizard (edit `.claude/agents/` or ask Claude); `/ultraplan` (use plan mode); `/fork` has meant "copy into a background session" since 2.1.212, with `/subtask` as the subagent hand-off.
 
 ## CLI Flags Worth Knowing
 
