@@ -11,7 +11,7 @@ claude_code_version: "2.1.303"
 
 # Chapter 16: Project Documentation for Agents
 
-> Part of the [Claude Code Configuration Guide](../README.md) · **Previous:** [Reference](15-reference.md)
+> Part of the [Claude Code Configuration Guide](../README.md) · **Previous:** [Reference](15-reference.md) · **Next:** [Cloud Sessions & Routines](17-cloud-sessions-routines.md)
 
 Most projects need documentation beyond CLAUDE.md — architecture decisions, domain knowledge, development status — that agents must find on demand without loading it all into context. This chapter gives one default structure, one navigation pattern, and a maintenance workflow that keeps docs in sync with the code. The core failure mode it defends against is **drift**: a doc that contradicts the code is worse than no doc, because agents trust it.
 
@@ -45,7 +45,9 @@ Write down only what is **not derivable from the code**:
 | Non-default conventions and their reasons | API signatures (generate or link instead) |
 | Project stage, goals, roadmap — things only humans know | Anything that changes weekly without a maintenance mechanism |
 
-Since v2.1.206, `/doctor` applies exactly this split to a checked-in CLAUDE.md: it proposes trimming content Claude can derive from the codebase while keeping pitfalls, rationale, and non-default conventions. Use it after `/init` and periodically.
+Since v2.1.206, `/doctor` applies exactly this split to a checked-in CLAUDE.md: it proposes trimming content Claude can derive from the codebase while keeping pitfalls, rationale, and non-default conventions. Use it after `/init` and periodically. `/doctor prompt-audit [path]` (2.1.283+) is the companion for staleness: it reports references to files or commands that no longer exist, files that contradict each other, and instructions written for older models across CLAUDE.md, AGENTS.md, rules, skills, commands, and subagents — proposing edits, changing nothing until you ask. Point it at `docs/` too (`/doctor prompt-audit docs`) when docs carry instructions.
+
+**Review rules are a separate doc type.** Official guidance (blog, October 2026) is to add a `REVIEW.md` at the repository root (plus optional per-subdirectory files for extra checks under that path) and "move repeated review comments into it". Note what reads it: the managed **Code Review** service on GitHub pull requests reads `REVIEW.md` and `CLAUDE.md`; the local `/code-review` skill reads only your CLAUDE.md files. Keep severity calibration, paths to skip, and repo-specific checks in `REVIEW.md`; put guidance you want in both places in CLAUDE.md.
 
 **Time-sensitive content:** structure evolving topics as a `## Current method` section plus a collapsed `## Old patterns` section carrying deprecation dates (e.g. a `<details>` block labeled "Legacy v1 API (deprecated 2025-08)"). History survives without staling the main content, and an agent skimming the doc cannot mistake the old way for the current one.
 
@@ -65,7 +67,7 @@ Rules, all from official skill-authoring guidance (skills are Anthropic's docume
 - **One topic per file, under 500 lines.** Split before you exceed it.
 - **One level deep.** Every doc is linked directly from the router. Agents may preview nested references with `head -100` and act on incomplete information — don't build chains of docs pointing at docs.
 - **Table of contents at the top of any file over ~100 lines**, so a partial read still reveals the full scope.
-- **Front-load triggers.** The first sentence of a description must say *when to read the doc*, not summarize it. (For skills this is enforced by budget: the listing truncates combined `description`/`when_to_use` text at 1,536 chars per skill and caps the whole listing at ~1% of the context window.)
+- **Front-load triggers.** The first sentence of a description must say *when to read the doc*, not summarize it. (For skills this is enforced by budget: the listing truncates combined `description`/`when_to_use` text at 1,536 chars per skill and caps the whole listing at 1% of the context window, dropping the least-invoked skills' descriptions first — see [Chapter 8](08-skills.md#context-efficiency).)
 
 ### Template: `docs/README.md` router
 
@@ -131,7 +133,7 @@ paths: ["src/billing/**"]
 Read docs/domain-billing.md before modifying billing code.
 ```
 
-Caveat: path-scoped rules trigger when Claude *reads* matching files; triggering on writes/new-file creation is not reliable as of this verification — keep the CLAUDE.md pointer as the primary wiring.
+A path-scoped rule loads when Claude uses Read, Write, or Edit on a matching file, or views one with a single-file Bash command such as `cat` (write/edit triggering since 2.1.288 — earlier versions loaded rules on reads only). The rule-based wiring therefore also covers new files created under the globs. Keep the CLAUDE.md pointer when docs don't map to paths (status, roadmap, cross-cutting architecture).
 
 Do **not** use `@docs/...` imports in CLAUDE.md for this: imports load at session launch (recursively, up to 4 hops), so they cost full context every session — the opposite of on-demand.
 
@@ -264,14 +266,16 @@ For **creating** docs, no separate skill is needed — the rules are structural:
 
 ### 5. Scheduled repair: doc-sync agents
 
-Official docs name **"syncing docs after PRs merge"** as a scheduled-automation use case. Default: a weekly cloud Routine (`/schedule`, [Ch. 10](10-agent-teams-networks.md)):
+Official docs name **"syncing docs after PRs merge"** as a scheduled-automation use case, and the Routines page lists "Docs drift" as a worked example: *a schedule trigger runs weekly; the routine scans merged PRs since the last run, flags documentation that references changed APIs, and opens update PRs for an editor to review.* Default: a weekly cloud Routine, created conversationally with `/schedule` (alias `/routines`; see [Ch. 17](17-cloud-sessions-routines.md)):
 
 ```
-/schedule weekly: run /update-docs across the repo; open a PR with the doc
-changes and a table of what drifted; do not push to main.
+/schedule weekly docs sync: run /update-docs across the repo, open a PR with the
+doc changes and a table of what drifted, never push to main
 ```
 
-**Escape hatches:** `/loop` for a session-local cadence; or a CI job via `claude-code-action` ([Ch. 13](13-editors-cicd.md)) triggered on merge to main, running `/update-docs` headless — prefer this when doc updates must go through the same PR gate as code.
+Claude then asks about the schedule, repositories, and prompt before saving. Constraints to design around (all official): Routines are a research preview on Pro/Max/Team/Enterprise and need a claude.ai login (`/schedule` is hidden with an API key or Bedrock/Vertex/Foundry auth; create routines at claude.ai/code/routines instead); runs are fresh cloud sessions that **never prompt for permission**, so scope repositories, connectors, and network access to the minimum; work is pushed to a `claude/`-prefixed branch unless your prompt says otherwise — keep branch protection on `main`; and runs don't see `~/.claude/skills/` on your machine, so `/update-docs` must be committed under `.claude/skills/`. `/schedule list|update|run` manage existing routines.
+
+**Escape hatches:** `/loop` for a session-local cadence, a Desktop scheduled task for a local machine-bound schedule, or a CI job via `claude-code-action` ([Ch. 13](13-editors-cicd.md)) triggered on merge to main, running `/update-docs` headless — prefer this when doc updates must go through the same PR gate as code.
 
 ## Which Mechanism When
 
@@ -291,17 +295,22 @@ changes and a table of what drifted; do not push to main.
 - **Agents load too many docs:** topics overlap. Merge or re-split so any task matches at most one or two rows.
 - **Drift warnings fire on nearly every turn:** `sources` globs are too broad — a doc claiming `src/**` claims everything. Narrow each doc's globs to the paths it actually makes claims about.
 - **`/update-docs` rewrites too much:** its scope is the diff since the `verified` stamps — commit doc updates regularly so the window stays small, and keep `sources` paths narrow.
-- **Docs keep drifting anyway:** they contain derivable content. Apply the include/exclude table and let `/doctor` (v2.1.206+) demonstrate the technique on CLAUDE.md.
+- **Docs keep drifting anyway:** they contain derivable content. Apply the include/exclude table and let `/doctor` (v2.1.206+) demonstrate the technique on CLAUDE.md; run `/doctor prompt-audit` for stale paths and contradictions.
+- **Skills nobody invokes:** `/skill-doctor` (2.1.252+) lists each skill's context cost and invocation count — turn off or merge the dead ones.
 
 ---
 
 **Sources (official):**
-- [Memory — CLAUDE.md content rules, subdirectory loading, imports, /doctor trim](https://code.claude.com/docs/en/memory)
+- [Memory — CLAUDE.md content rules, subdirectory loading, imports, /doctor trim, prompt-audit](https://code.claude.com/docs/en/memory)
 - [Best practices — include/exclude table, docs-as-code, hooks vs prose](https://code.claude.com/docs/en/best-practices)
 - [Skills — progressive disclosure, 500-line tip, listing budgets](https://code.claude.com/docs/en/skills)
 - [Skill authoring best practices — one-level references, TOCs, time-sensitive content](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)
 - [Hooks reference — events, exit codes](https://code.claude.com/docs/en/hooks)
 - [Overview — scheduled automation, "syncing docs after PRs merge"](https://code.claude.com/docs/en/overview)
-- [Steering Claude Code (Anthropic blog, June 2026) — CLAUDE.md ownership, skills/hooks/rules split](https://claude.com/blog/steering-claude-code-skills-hooks-rules-subagents-and-more)
+- [Routines — "Docs drift" use case, `/schedule`, constraints](https://code.claude.com/docs/en/routines)
+- [Customize Code Review — `REVIEW.md`](https://code.claude.com/docs/en/code-review-customize) · [Review locally with /code-review — reads CLAUDE.md, not REVIEW.md](https://code.claude.com/docs/en/code-review-local)
+- [Steering Claude Code (Anthropic blog, June 2026) — CLAUDE.md ownership, skills/hooks/rules split](https://claude.com/resources/articles/steering-claude-code-skills-hooks-rules-subagents-and-more) · [How the Claude Code team does code review (blog, October 2026) — REVIEW.md](https://claude.dev/blog/solving-code-review-at-anthropic/)
 
-All claims verified against these live sources on 2026-07-15. Numeric limits (200/500 lines, 1,536 chars, 1% listing budget, 4 import hops) are official recommendations or configurable defaults, not standards.
+All claims verified against these live sources on 2026-10-19. Numeric limits (200/500 lines, 1,536 chars, 1% listing budget, 4 import hops) are official recommendations or configurable defaults, not standards.
+
+**Next:** [Chapter 17: Cloud Sessions, Background Sessions & Routines →](17-cloud-sessions-routines.md)

@@ -37,24 +37,30 @@ Create one when you keep pasting the same instructions/checklist/procedure into 
         └── validate.sh    # Supporting scripts (optional)
 ```
 
-## Frontmatter Reference (verified July 2026)
+## Frontmatter Reference (verified October 2026)
 
 ```yaml
 ---
-name: skill-name                    # Display label; command name comes from the directory name
+name: skill-name                    # Command name shown in the / menu; defaults to the directory name
 description: |
   One-paragraph description of when this skill should be used.
   Claude matches tasks to this description — write it as a trigger,
-  not a summary.
-allowed-tools: Read, Grep, Bash(git add *)   # PRE-APPROVES these tools while the skill is active
-# disallowed-tools: AskUserQuestion  # REMOVES tools from the pool while the skill is active
-# model: sonnet                      # Override model for this skill
-# context: fork                      # Run in an isolated subagent context (in the background by default since 2.1.218)
-# background: false                  # Opt a context: fork skill back into foreground execution (2.1.218+)
+  not a summary. Put the key use case first (listing cap: 1,536 chars).
+# when_to_use: "trigger phrases or example requests"  # appended to description in the listing
+# argument-hint: "[issue-number]"    # shown during autocomplete
+# arguments: [issue, branch]         # Named arguments → $issue, $branch
+allowed-tools: Read, Grep, Bash(git add *)   # PRE-APPROVES these tools for the turn that invokes the skill
+# disallowed-tools: AskUserQuestion  # REMOVES tools from the pool until your next message
+# model: sonnet                      # Model for the rest of the current turn (or the fork's model with context: fork)
+# effort: high                       # Effort level while the skill is active: low | medium | high | xhigh | max
+# context: fork                      # Run in a subagent of type `agent` (background by default since 2.1.218)
+# background: false                  # Wait for the forked result in the invoking turn (2.1.218+)
 # agent: code-reviewer               # Which subagent type to use with context: fork
 # disable-model-invocation: true     # Only YOU can invoke (manual /name); description stays out of context
 # user-invocable: false              # Only CLAUDE can invoke; hidden from the / menu
-# arguments: [issue, branch]         # Named arguments → $issue, $branch
+# paths: ["src/api/**"]              # Auto-load only when working with matching files (same globs as rules)
+# hooks: {...}                       # Hooks registered when the skill is invoked (see Chapter 7)
+# shell: bash                        # bash (default) or powershell for !`cmd` injection
 ---
 
 # Skill Title
@@ -62,9 +68,11 @@ allowed-tools: Read, Grep, Bash(git add *)   # PRE-APPROVES these tools while th
 [Instructions for Claude when this skill activates]
 ```
 
+Rules that bite (all documented): the opening `---` must be the file's **first line**, or the whole file is treated as content; a field name must match exactly, hyphens included — unrecognized fields are **ignored without an error**; if the YAML doesn't parse, the skill still loads with no fields set. Boolean fields accept `yes`/`no`/`on`/`off`/`1`/`0` (case-insensitive) alongside `true`/`false` since 2.1.218. `.claude/commands/*.md` files accept the same fields except `name` and `paths`.
+
 Two commonly confused fields, exactly as documented:
 
-- **`allowed-tools` grants permission, it does not restrict.** Listed tools run without prompting while the skill is active; every other tool remains callable under your normal permission rules. (For project skills it takes effect only after you trust the workspace.)
+- **`allowed-tools` grants permission, it does not restrict.** Listed tools run without prompting **during the turn that invokes the skill**; the grant clears when you send your next message even though the skill content stays in context. Every other tool remains callable under your normal permission rules. Workspace trust does **not** gate this field — a repository skill can grant itself broad tool access, so review `allowed-tools` in checked-in skills before running Claude Code there.
 - **`disallowed-tools` restricts**: listed tools are removed from Claude's pool while the skill is active; the restriction clears on your next message.
 
 Invocation control matrix:
@@ -75,48 +83,56 @@ Invocation control matrix:
 | `disable-model-invocation: true` | Yes | No | Description NOT in context — saves tokens on every request |
 | `user-invocable: false` | No | Yes | Description always in context |
 
-Use `disable-model-invocation: true` for workflows with side effects you want to time yourself (`/deploy`, `/commit`). Use `user-invocable: false` for background knowledge that isn't a meaningful user action.
+Use `disable-model-invocation: true` for workflows with side effects you want to time yourself (`/deploy`, `/commit`). Use `user-invocable: false` for background knowledge that isn't a meaningful user action. Typing `/name` at the *start* of a message runs the skill directly; `/name` inside a sentence only permits Claude to run it.
 
-Boolean frontmatter fields accept `yes`/`no`/`on`/`off`/`1`/`0` (case-insensitive) alongside `true`/`false` since 2.1.218.
+**Skill content lifecycle:** once invoked, the rendered SKILL.md stays in the conversation across later turns (write standing instructions, not one-time steps). After auto-compaction the most recent invocation of each skill is re-attached — the first 5,000 tokens of each, 25,000 tokens combined, most recent first.
+
+**Portability (Agent Skills spec):** Claude Code accepts every field above, but claude.ai uploads, the Skills API, and other tools accept only the spec's six fields — `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools` — and fail with a hard error on anything else. Keep skills you intend to share across tools to those six; Claude Code-only body features (dynamic injection, `${CLAUDE_*}` substitutions) don't work elsewhere.
 
 ## Arguments & Substitutions
 
 | Variable | Description |
 |----------|-------------|
-| `$ARGUMENTS` | Everything typed after the command. If absent from the body, arguments are appended as `ARGUMENTS: <value>` |
+| `$ARGUMENTS` | Everything typed after the command. If no placeholder receives them, arguments are appended as `ARGUMENTS: <value>` |
 | `$ARGUMENTS[N]` / `$N` | Positional argument by 0-based index (`$0`, `$1`, …). Shell-style quoting: `/my-skill "hello world" second` |
 | `$name` | Named argument declared in the `arguments` frontmatter list |
 | `${CLAUDE_SKILL_DIR}` | Directory containing SKILL.md — reference bundled scripts regardless of cwd |
 | `${CLAUDE_PROJECT_DIR}` | Project root (v2.1.196+; also works inside `allowed-tools` rules) |
 | `${CLAUDE_SESSION_ID}` | Current session ID |
+| `${CLAUDE_EFFORT}` | Current effort level (`low`…`max`) — adapt instructions to it |
 
 ### Dynamic context injection
 
-A line like `` !`git diff HEAD` `` in the skill body is executed **before** Claude sees the content, and replaced with its output — the skill arrives with the current diff already inlined.
+A line like `` !`git diff HEAD` `` in the skill body is executed **before** Claude sees the content, and replaced with its output — the skill arrives with the current diff already inlined. For multi-line commands open a fenced block with ```` ```! ````. Three documented traps: the inline form is recognized only at the start of a line or after whitespace; a command that exits non-zero **aborts the whole invocation** (append `|| true` to checks that exit 1 on findings); and commands are checked against your permission rules first — pre-approve them with `allowed-tools` or they abort outside auto mode. Injected commands never run for skills synced from claude.ai.
 
 ### Skill stacking (v2.1.199+)
 
-`/code-review /fix-issue 123` loads both skills and passes `123` as `$ARGUMENTS` to each. Up to six skills can be chained at the start of one message.
+`/write-tests /fix-issue 123` loads both skills and passes `123` as `$ARGUMENTS` to each. Up to six skills can be chained at the start of one message in the terminal; `claude -p` and the SDK load only the first. Expansion stops at a forked skill such as `/code-review` (everything after it becomes arguments).
 
 ## Bundled Skills & Commands (built into Claude Code)
 
 | Command | Kind | What It Does |
 |---------|------|-------------|
-| `/code-review [target] [low\|medium\|high\|xhigh\|max\|ultra] [--fix] [--comment]` | Skill | Review the current diff (or a target) for correctness bugs and cleanups; `--fix` applies findings; `ultra` runs a multi-agent cloud review. Runs as a background subagent since 2.1.218, so the review doesn't fill your conversation |
-| `/simplify` | Skill | Cleanup-only review (reuse, simplification, efficiency) that applies fixes — since 2.1.154 it does **not** hunt for bugs |
-| `/review [PR]` | Built-in command | Review a GitHub pull request (same engine as `/code-review`) |
-| `/security-review` | Built-in command | Deeper read-only security pass on pending changes |
-| `/verify` | Skill | Exercise a change end-to-end to confirm it works |
+| `/code-review [low\|medium\|high\|xhigh\|max\|ultra] [--fix] [--comment] [--max-findings n\|all\|default] [pr#\|branch\|path]` | Skill | Review the current diff (or a PR, branch, or path) for correctness bugs in a background subagent; `--fix` applies findings, `--comment` posts them on the GitHub PR or GitLab MR, `--max-findings` (2.1.288+) widens or narrows the report, `ultra` runs a deep multi-agent cloud review (3 free runs on Pro/Max, then usage credits). With no level, the last level you typed is reused. **`/review` is an alias** (2.1.223+; before that it was a separate single-pass PR review); `/ultrareview` is an alias of `/code-review ultra` |
+| `/simplify [target]` | Skill | Cleanup-only review (reuse, simplification, efficiency, abstraction level) that applies fixes — it does **not** hunt for bugs |
+| `/security-review` | Built-in command | Security pass on the diff between your branch and origin's default branch (needs an `origin` remote) |
+| `/verify` | Skill | Build and **run your app** to confirm a change does what it should, without falling back to tests or type checks; manual-only. It records the launch recipe it discovers to `.claude/skills/verify/SKILL.md`, which then replaces the bundled skill in that repo |
+| `/run` / `/run-skill-generator` | Skill | Launch and drive the app to see a change working / teach `/run` and `/verify` how to build and launch this project (writes `.claude/skills/run-<name>/`) |
+| `/doctor [prompt-audit [path]]` | Skill | Setup checkup that diagnoses and (after confirmation) fixes installs, settings, unused extensions vs. context cost, slow hooks, and derivable CLAUDE.md content; `prompt-audit` (2.1.283+) audits instruction files instead |
+| `/skills` / `/skill-doctor` | Built-in | List skills and cycle each one's visibility (`Space`, saved to `skillOverrides`) / report what each skill costs in context and how often it's used (2.1.252+) |
+| `/update-config <request>` | Skill | Describe a settings change (allow a command, set an env var, add a hook) and Claude edits the right `settings.json` |
 | `/debug` | Skill | Enable debug logging and troubleshoot session issues |
 | `/loop [interval] [prompt]` | Skill | Run a prompt repeatedly (self-paced if no interval) |
+| `/goal [condition\|clear]` | Built-in | Keep working across turns until an evaluator confirms the condition (see [Chapter 11](11-context-management.md)) |
 | `/deep-research <question>` | Bundled workflow | Multi-agent research workflow (see [Chapter 10](10-agent-teams-networks.md)) — manual invocation only since 2.1.218 |
-| `/batch` | Skill | Large-scale parallel changes across worktrees |
+| `/batch <instruction>` | Skill | Decompose a large change into 5–30 units, one background subagent per unit in its own worktree |
 | `/fewer-permission-prompts` | Skill | Analyze transcripts and propose a permission allowlist |
-| `/init` | Built-in command | Generate or refine CLAUDE.md |
+| `/init` / `/import [codex\|gemini\|cursor]` | Built-in | Generate or refine CLAUDE.md / bring another agent's configuration into Claude Code (2.1.213+) |
+| `/output-style [name]` | Built-in | List or switch output styles (2.1.269+) |
 
-(Not exhaustive — other bundled skills include `/run`, `/dataviz`, and `/claude-api`, and availability depends on plan/platform. Type `/` to see what you have; the [commands reference](https://code.claude.com/docs/en/commands) is the authoritative list.)
+(Not exhaustive — other bundled skills include `/dataviz`, `/claude-api`, `/workflow-authoring`, and `/plugin-authoring`; availability depends on plan/platform. Type `/` to see what you have; the [commands reference](https://code.claude.com/docs/en/commands) is the authoritative list. `disableBundledSkills` turns them off.)
 
-Note: since 2.1.215 Claude no longer runs `/verify` or `/code-review` on its own — invoke them explicitly when you want them (same for `/deep-research` since 2.1.218).
+Auto-invocation: Claude starts some bundled skills on its own when relevant — `/code-review` included (on Bedrock, Vertex AI, and Foundry too since 2.1.246) — while `/verify` and `/deep-research` run only when you invoke them. **Pre-commit check (2.1.286+):** if your project or user skills include one named `verify` or `simplify` that Claude is allowed to invoke, Claude Code's commit instructions tell Claude to run it right before each commit (except docs-only and tests-only commits). Turning off `includeGitInstructions` removes this along with the built-in commit guidance.
 
 ## Installing Community Skills
 
@@ -136,7 +152,9 @@ Notes that keep tripping people up:
 - For Claude Code, the skills.sh CLI installs to `.claude/skills/` (project) or `~/.claude/skills/` (with `-g`), symlinked to a canonical copy; `.agents/skills/` is the install path for other agents (Cursor, Codex, Amp, "universal") — verify where files landed.
 - Claude Code auto-discovers skills in `.claude/skills/`; check the repo's README for its intended install path.
 
-Community skill sources worth knowing: [anthropics/skills](https://github.com/anthropics/skills) (official skill repo — `frontend-design`, `skill-creator`, `mcp-builder`, document skills like `pdf`/`docx`/`xlsx`), [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) (React/Next.js best practices, `web-design-guidelines`), [skills.sh](https://skills.sh/) directory.
+Community skill sources worth knowing (all active as of October 2026): [anthropics/skills](https://github.com/anthropics/skills) (official skill repo — `frontend-design`, `skill-creator`, `mcp-builder`, document skills like `pdf`/`docx`/`xlsx`), [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) (React/Next.js best practices, `web-design-guidelines`), [skills.sh](https://skills.sh/) directory. Skills written to the [Agent Skills spec](https://agentskills.io/specification) (six frontmatter fields, see above) load unchanged in Claude Code and in the other clients listed on agentskills.io.
+
+**Skills synced from your claude.ai account:** in terminal sessions signed in with claude.ai (2.1.273+), Claude Code downloads the skills enabled for your account into `~/.claude/skills/synced/` and keeps them in sync while the session runs; they appear as `/anthropic-skills:<name>` (or `/<name>` while no other command uses it). Opt out with `"syncClaudeAiSkills": false` in user, local, or managed settings (a repository can't set it). Never name your own skill folder `synced`. The reverse also matters: cloud sessions and Routines don't read `~/.claude/skills/` on your machine — commit a skill to the repo's `.claude/skills/` or enable it on your account to use it there.
 
 ## Essential Custom Skill Example: Verification Loop
 
@@ -187,7 +205,7 @@ Run `git diff` — check for unintended changes, large files, merge conflict mar
 **Overall: READY / NOT READY for PR**
 ```
 
-Note: Claude Code now bundles `/verify` and `/code-review`, which cover much of this — create custom variants only when you need project-specific phases.
+Note: the bundled `/code-review` covers the diff-review phase and `/verify` exercises the running app, but neither runs your project's build/typecheck/lint/test gauntlet with your thresholds — that is exactly what official guidance says to put in a skill: "if you have several unique instructions on how to verify your work, create a verification skill and reference it from your CLAUDE.md" (blog, July 2026). Reference it from the CLAUDE.md `## Verification` section ([Chapter 2](02-claude-md-memory.md)). Don't name it `verify` unless you want it to replace the bundled skill and run before every commit (2.1.286+).
 
 ## More Recommended Custom Skills
 
@@ -264,16 +282,21 @@ Create a new feature branch for: $ARGUMENTS
 
 ## Context Efficiency
 
-- **Startup cost:** only name + description (~100 tokens per skill).
-- **On-demand:** full SKILL.md loads only when invoked or matched.
+- **Startup cost:** only name + description (the Agent Skills spec budgets ~100 tokens per skill for this metadata). The whole listing is capped at **1% of the model's context window**; past that, Claude Code drops descriptions starting with the skills you invoke least, and each entry's `description` + `when_to_use` is cut at 1,536 characters regardless. Raise the budget with `skillListingBudgetFraction` (e.g. `0.02`) or the per-entry cap with `skillListingMaxDescChars`; `/context` shows the listing's real size.
+- **On-demand:** full SKILL.md loads only when invoked or matched (and then stays in context — keep bodies concise).
 - **Supporting files:** loaded only when needed.
-- Set `disable-model-invocation: true` on manual-only skills — removes even the description from context.
+- Set `disable-model-invocation: true` on manual-only skills — removes even the description from context. For skills you can't edit (checked-in by the team), use `skillOverrides` in settings: `"on"`, `"name-only"` (listed without description), `"user-invocable-only"`, `"off"`. The `/skills` menu writes it for you (`Space` cycles, `Esc` saves to `.claude/settings.local.json`).
+- **Prune:** `/skill-doctor` (2.1.252+) shows each skill's context cost and invocation count and names never-invoked skills; `/doctor` estimates the listing's cost and biggest contributors.
+- **Nested skills:** `<subdir>/.claude/skills/` loads when Claude first reads or edits a file in that subdirectory (or earlier via `/add-dir <subdir>`); on a name clash the root skill answers `/name` and the nested one `/apps/web:name`.
 - Changes to skills on disk (in `~/.claude/skills/`, project `.claude/skills/`, and `--add-dir` directories) are picked up **automatically within the session** (live change detection). `/reload-skills` (v2.1.152+) still exists; a restart is only needed when you create a top-level skills directory that didn't exist at session start.
 
 ---
 
 **Sources (official):**
-- [Skills](https://code.claude.com/docs/en/skills)
+- [Skills](https://code.claude.com/docs/en/skills) — frontmatter reference, bundled skills, synced skills, listing budget
 - [Commands reference (bundled skills)](https://code.claude.com/docs/en/commands)
+- [Review locally with /code-review](https://code.claude.com/docs/en/code-review-local)
+- [Agent Skills specification](https://agentskills.io/specification)
+- Official guidance (blog): [The new rules of context engineering (July 2026)](https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/)
 
 **Next:** [Chapter 9: Subagents →](09-subagents.md)
