@@ -158,7 +158,9 @@ if "--links" in sys.argv:
                     with urllib.request.urlopen(req, timeout=20) as resp:
                         ok = resp.status < 400
                 except urllib.error.HTTPError as e:
-                    ok = e.code < 400
+                    # 401/403/405: the host answered (auth-gated endpoint, bot protection,
+                    # or HEAD not allowed) — the link is not dead.
+                    ok = e.code < 400 or e.code in (401, 403, 405)
                 except Exception:
                     ok = False
                 if ok:
