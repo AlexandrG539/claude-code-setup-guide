@@ -144,14 +144,17 @@ if "--links" in sys.argv:
     for path in ["README.md", "llms.txt"] + chapters:
         text = open(path, encoding="utf-8").read()
         for url in re.findall(r"https?://[^\s)>\]\"']+", text):
-            url = url.rstrip(".,;:")
+            url = url.rstrip(".,;:`")
+            # Placeholders and example hosts are not real links.
+            if "<" in url or "example." in url or ".internal/" in url:
+                continue
             if url in seen:
                 continue
             seen.add(url)
             ok = False
             for method in ("HEAD", "GET"):
                 try:
-                    req = urllib.request.Request(url, method=method, headers={"User-Agent": "guide-validator"})
+                    req = urllib.request.Request(url, method=method, headers={"User-Agent": "Mozilla/5.0 (guide-validator)"})
                     with urllib.request.urlopen(req, timeout=20) as resp:
                         ok = resp.status < 400
                 except urllib.error.HTTPError as e:

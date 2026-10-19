@@ -132,7 +132,7 @@ Every chapter ends with links to the official documentation pages it was verifie
 
 - [Claude Code documentation](https://code.claude.com/docs) (start at [best practices](https://code.claude.com/docs/en/best-practices) and the [features overview](https://code.claude.com/docs/en/features-overview))
 - [Official changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md)
-- [Official plugin catalog](https://claude.com/plugins) · [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) · [anthropics/skills](https://github.com/anthropics/skills)
+- [Official plugin catalog](https://claude.com/marketplace/plugins) · [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) · [anthropics/skills](https://github.com/anthropics/skills)
 - [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) · [claude-code-action](https://github.com/anthropics/claude-code-action)
 
 Third-party claims (packages, marketplaces, community repos) were checked against live npm/PyPI/GitHub state on 2026-10-19; each carries its source link in place. Anthropic's 2026 guidance posts (claude.dev/blog) are cited as guidance, never as behavior. When this guide and the official docs disagree, trust the docs — and please file an issue here.
