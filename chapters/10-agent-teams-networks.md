@@ -1,10 +1,10 @@
 ---
-description: "Multi-agent options compared and configured: agent teams, dynamic workflows / ultracode, background agents, the Agent SDK, and MCP/A2A interconnect. Read when a task needs multiple coordinated agents or sessions, or when integrating Claude agents into services."
+description: "Multi-agent options compared and configured: agent teams, dynamic workflows / ultracode, background sessions, the Agent SDK, and MCP/A2A interconnect. Read when a task needs multiple coordinated agents or sessions, or when integrating Claude agents into services. Cloud sessions, Routines, and cross-session messaging live in Chapter 17."
 read_when:
   - "task needs more agents than one conversation can coordinate (audits, migrations, multi-angle review)"
   - "building programmatic agents or CI bots with the Agent SDK"
   - "connecting agents across tools or vendors (MCP, A2A)"
-topics: [agent-teams, workflows, ultracode, background-agents, agent-sdk, a2a, orchestration]
+topics: [agent-teams, workflows, ultracode, background-sessions, agent-sdk, a2a, orchestration]
 verified: 2026-10-19
 claude_code_version: "2.1.303"
 ---
@@ -13,15 +13,17 @@ claude_code_version: "2.1.303"
 
 > Part of the [Claude Code Configuration Guide](../README.md) · **Previous:** [Subagents](09-subagents.md) · **Next:** [Context Management](11-context-management.md)
 
-Claude Code now has four native ways to run multi-agent work, plus external interconnect options. Pick by **who holds the plan** and **whether workers must talk to each other**:
+Claude Code has five native ways to run work in parallel (official overview: subagents, agent view, agent teams, dynamic workflows, projects), plus supporting tools and external interconnect options. Pick by **who holds the plan** and **whether workers must talk to each other**:
 
-| | [Subagents](09-subagents.md) | Background agents | Agent teams | Dynamic workflows |
-|---|---|---|---|---|
-| What it is | Workers Claude spawns in-session | Independent parallel sessions | Peer sessions with a lead, shared tasks, messaging | A script the runtime executes |
-| Who decides next step | Claude, turn by turn | You (dispatch) | The lead agent | The script |
-| Workers talk to each other | No — report to caller only | No | **Yes** — mailbox + shared task list | No — results flow through script variables |
-| Scale | A few per turn (nesting to 3 levels by default; 20 concurrent / 200 per session) | As many sessions as you dispatch | ~3–5 teammates typical | Dozens–hundreds of agents per run |
-| Token cost | Low (summaries return) | Per-session | High (each teammate is a full session) | High but bounded (16 concurrent, 1,000/run caps) |
+| | [Subagents](09-subagents.md) | Background sessions (agent view) | Agent teams | Dynamic workflows | Cloud projects |
+|---|---|---|---|---|---|
+| What it is | Workers Claude spawns in-session | Independent sessions you dispatch (`claude agents`) | Peer sessions with a lead, shared tasks, messaging | A script the runtime executes | One claude.ai conversation that starts cloud sessions ("threads") |
+| Who decides next step | Claude, turn by turn | You (dispatch) | The lead agent | The script | Claude, across threads |
+| Workers talk to each other | Named subagents can message each other | Via cross-session messaging ([Ch. 17](17-cloud-sessions-routines.md)) | **Yes** — mailbox + shared task list | No — results flow through script variables | Through the project conversation |
+| Scale | A few per turn (3 nesting levels, 20 concurrent, no per-session total) | As many sessions as you dispatch | ~3–5 teammates typical | Dozens–hundreds of agents per run (16 concurrent by default, 1,000/run) | Many threads per project |
+| Token cost | Low (summaries return) | Per-session | High (each teammate is a full session) | High but bounded | Per-thread (cloud quota) |
+
+Supporting tools: **worktrees** isolate each session's checkout ([Chapter 12](12-monorepo-parallel.md)); **cross-session messaging** lets sessions you run yourself pass findings ([Chapter 17](17-cloud-sessions-routines.md)); the bundled **`/batch`** skill splits one large change into 5–30 worktree-isolated subagents.
 
 ---
 
@@ -29,11 +31,13 @@ Claude Code now has four native ways to run multi-agent work, plus external inte
 
 Multiple Claude Code sessions coordinate: one **lead** assigns work, **teammates** work independently in their own context windows, communicate directly with each other, and share a task list with dependency tracking and file-locked claiming.
 
-**Enable** (disabled by default; experimental):
+**Enable** (disabled by default; experimental; interactive sessions only — never in `-p`/SDK):
 
 ```json
 { "env": { "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1" } }
 ```
+
+Side effect to know before enabling: while teams are on, any subagent Claude *names* launches as a teammate, so teams can form during ordinary delegation. Set the variable to `"0"` to get plain subagents back.
 
 **Use** — just describe the team in natural language:
 
@@ -45,13 +49,14 @@ Spawn three teammates to review PR #142:
 Have them each review and report findings.
 ```
 
-Since 2.1.178 there is no setup step: every session has one implicit team; teammates are spawned directly (the old `TeamCreate`/`TeamDelete` tools no longer exist — ignore pre-June-2026 tutorials that use them).
+There is no setup step: a session has one implicit team; teammates are spawned directly from your prompt (ignore pre-June-2026 tutorials that use `TeamCreate`/`TeamDelete`).
 
 ### What you can do
 
-- **Talk to any teammate directly** — arrow keys in the agent panel → Enter opens its transcript; type to message it. In split-pane mode (`--teammate-mode tmux` / `iterm2`, or `teammateMode` setting) each teammate gets its own pane.
-- **Require plan approval:** "Require plan approval before they make any changes" — the teammate works read-only until the lead approves its plan (give the lead approval criteria in your prompt).
-- **Reuse subagent definitions as roles:** "Spawn a teammate using the security-reviewer agent type…" — the definition's `tools` and `model` apply; its body is appended to the teammate's system prompt.
+- **Talk to any teammate directly** — arrow keys in the agent panel → Enter opens its transcript; type to message it; `x` stops it. Default display is **in-process**; split panes need tmux or iTerm2 (`teammateMode` setting / `--teammate-mode auto|tmux|iterm2`, an experimental flag absent from `--help`).
+- **Plan before implementing:** put the **lead** in plan mode first, then ask for the teammate — it works read-only until its plan is ready. Claude Code then approves the plan in the lead's session automatically (no review by you); the teammate's edits and commands still go through normal permission prompts.
+- **Reuse subagent definitions as roles:** "Spawn a teammate using the security-reviewer agent type…" — the definition's `tools`, `model`, `disallowedTools`, `effort`, and body apply; its `skills` never do, and `mcpServers` only in split-pane mode.
+- **Models:** the spawn prompt's model → the definition's `model` → `CLAUDE_CODE_SUBAGENT_MODEL` → the lead's model (`teammateDefaultModel` was removed in 2.1.234).
 - **Quality gates via hooks:** `TeammateIdle` (exit 2 = send feedback, keep it working), `TaskCreated` / `TaskCompleted` (exit 2 = block) — see [Chapter 7](07-hooks.md).
 - **Shut down gracefully:** "Ask the researcher teammate to shut down."
 
@@ -63,38 +68,42 @@ Research/review from multiple angles, debugging with **competing hypotheses** ("
 
 - 3–5 teammates for most workflows; ~5–6 tasks per teammate.
 - Teammates load CLAUDE.md/MCP/skills but **not** the lead's conversation — put task context in the spawn prompt.
-- Prevent file conflicts: each teammate owns different files.
-- Permissions: teammates inherit the lead's mode at spawn; their permission prompts bubble up to the lead. A teammate's message can't approve permissions or bypass denies.
-- Known limits: no session resumption of in-process teammates, one team per session, no nested teams, lead is fixed.
+- Prevent file conflicts: each teammate owns different files (teams don't isolate teammates in worktrees).
+- Permissions: teammates inherit the lead's mode at spawn (except `dontAsk`); their permission prompts bubble up to the lead. A teammate's message can't approve permissions or bypass denies.
+- Known limits: no session resumption of in-process teammates, one team per session, no nested teams, lead is fixed, in-process teammates can't run background subagents.
 
 ---
 
-## Dynamic Workflows (v2.1.154+)
+## Dynamic Workflows
 
-A **workflow** is a JavaScript script that orchestrates subagents at scale — Claude writes it for the task you describe, the runtime executes it in the background, and your context receives only the final report. Use it for codebase-wide audits, 100+-file migrations, fix-until-green loops, and cross-checked research.
+A **workflow** is a JavaScript script that orchestrates subagents at scale — Claude writes it for the task you describe, the runtime executes it in the background, and your context receives only the final report. Use it for codebase-wide audits, 100+-file migrations, fix-until-green loops, and cross-checked research. Available on all paid plans, the API, Bedrock, Agent Platform, and Foundry; **on Pro, turn them on from the Dynamic workflows row in `/config`**.
 
 **Trigger:**
 
-- Include the keyword `ultracode` in a prompt (or just say "use a workflow"):
+- Include the keyword `ultracode` in a prompt you type (or just say "use a workflow"). The keyword is ignored in `-p` prompts, SDK messages, scheduled tasks, and relayed webhook/PR text (2.1.210+).
   ```text
   ultracode: audit every API endpoint under src/routes/ for missing auth checks
   ```
-- `/effort ultracode` — Claude plans a workflow for *every* substantive task in the session (xhigh reasoning + auto-orchestration; session-only).
-- Run the bundled `/deep-research <question>` workflow — fan-out searches, source cross-checking with adversarial verification, cited report.
+- `/effort ultracode` — a session **setting** (Tab toggles it in the `/effort` slider; `/effort ultracode off` turns it off) that makes Claude plan a workflow for *every* substantive task, at whatever effort level the session runs (2.1.284+; it no longer forces xhigh — `claude --effort ultracode` at launch still sets xhigh). The `ultracode` settings key makes it persistent.
+- Run the bundled `/deep-research <question>` workflow — fan-out searches, source cross-checking with adversarial verification, cited report (manual invocation only).
 
-**Monitor:** `/workflows` — phases, per-agent token counts, pause/resume (`p`), stop (`x`), drill into any agent. Runs are resumable in-session: completed agents return cached results.
+**Official pattern catalogue** (official guidance, blog, June 2026): *classify-and-act*, *fan-out-and-synthesize*, *adversarial verification*, *generate-and-filter*, and *tournament* — name the pattern in your prompt when you want a specific shape.
 
-**Save & reuse:** press `s` in `/workflows` to save the run's script to `.claude/workflows/` (team, committed) or `~/.claude/workflows/` (personal). It becomes a `/<name>` command that can take `args`.
+**Monitor:** `/workflows` — phases, per-agent token counts, pause/resume (`p`), stop (`x`), restart an agent (`r`), drill into any agent. Runs are resumable in-session (completed agents return cached results) and **pause at a usage limit and continue when it resets** (2.1.271+).
 
-**Safety/cost:** workflow subagents always run in `acceptEdits` mode and inherit your tool allowlist; shell/web/MCP calls outside the allowlist still prompt. Caps: ~16 concurrent agents, 1,000 per run. Gauge spend on a small slice first. Disable org-wide with `disableWorkflows` if needed.
+**Save & reuse:** press `s` in `/workflows` to save the run's script to `.claude/workflows/` (team, committed) or `~/.claude/workflows/` (personal). It becomes a `/<name>` command that can take `args`; plugins can ship workflows too (`/<plugin>:<name>`). Load the `/workflow-authoring` bundled skill (2.1.248+) before editing a script by hand, then `/reload-skills`.
 
-**Size guideline (v2.1.202+):** the **Dynamic workflow size** setting in `/config` caps the scale Claude aims for when writing workflow scripts: `small` (<5 agents), `medium` (<15 — the **default since 2.1.219**, previously `unrestricted`), `large` (<50), `unrestricted`. It is sent to Claude as advice — an explicit prompt still overrides it, and the runtime caps above always apply. Changes take effect on the next prompt. Since 2.1.219 the guideline can also be set from any settings file via the `workflowSizeGuideline` key (the `/config` row is hidden while one is set), and the running-workflow status line shows the current size.
+**Permissions and approval:** the first launch prompts you (auto mode: once, then remembered; manual/acceptEdits: every run unless you choose "don't ask again" for a named workflow). In `claude -p` and the SDK there is no prompt — allow the launch with a `Workflow` (or `Workflow(<name>)`) allow rule, auto mode, or a PreToolUse hook. Workflow subagents use your permission rules and the normal subagent permission-mode rules ([Chapter 9](09-subagents.md)) — pre-approve the tools they need before a long run.
+
+**Caps and cost:** 16 concurrent agents by default (`CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`, 1–256, 2.1.269+), 1,000 agents per run, 4,096 items per `parallel()`/`pipeline()`. A run that schedules more than 25 agents or projects over 1.5M tokens shows a `Large workflow` warning (advisory). Gauge spend on a small slice first. Pin workflow agents to one model with `CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL` (2.1.296+). Disable org-wide with `disableWorkflows`, or locally with `CLAUDE_CODE_DISABLE_WORKFLOWS=1`.
+
+**Size guideline:** the **Dynamic workflow size** setting (`/config`, or the `workflowSizeGuideline` key in any settings file, which hides the `/config` row) tells Claude how many agents to aim for: `small` (<5), `medium` (<10, the default), `large` (<50), `unrestricted`. Since 2.1.271 Pro accounts default to `small`. It is advice, not a cap — an explicit prompt overrides it; the runtime caps above always apply. Changes take effect on the next prompt.
 
 ---
 
-## Background Agents (`claude agents`)
+## Background Sessions (`claude agents`)
 
-A dashboard for many independent sessions: dispatch tasks, monitor progress, and collect results. Since 2.1.198, background agents that finish code work in a worktree **auto-commit, push, and open a draft PR**, and fire `Notification` hooks (`agent_needs_input` / `agent_completed`) you can route to Slack/desktop. Combine with `claude -w` worktrees ([Chapter 12](12-monorepo-parallel.md)) for conflict-free parallelism.
+Agent view is a dashboard for many independent local sessions: dispatch tasks, monitor progress, attach when one needs you. A background session that changed code in a worktree **commits and pushes** before finishing, opens a **draft PR only when the task calls for one** (2.1.221+), never pushes `main`/`master`, force-pushes, or merges, and defers to your CLAUDE.md git instructions. It fires `Notification` hooks (`agent_needs_input` / `agent_completed`). Commands, worktree settings, and `/background` are in [Chapter 12](12-monorepo-parallel.md); cloud sessions and Projects are in [Chapter 17](17-cloud-sessions-routines.md).
 
 ---
 
@@ -106,7 +115,7 @@ For programmatic multi-agent systems (services, CI bots, custom orchestrators), 
 - **Pipelines:** chain `query()` calls, passing structured output between stages.
 - **Custom harnesses:** define agents + hooks + MCP in code, deploy as a service.
 
-Docs: [Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview).
+If you would rather not host the loop yourself, **Managed Agents** on the Claude Platform run the agent loop in an Anthropic-managed (or self-hosted) sandbox, driven through the SDKs, the `ant` CLI, or REST. Docs: [Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview).
 
 ---
 
@@ -119,36 +128,40 @@ What to use when the agents aren't all Claude Code sessions:
 MCP connects an agent to **tools** — and since any agent can be wrapped *as* an MCP server, it's also the pragmatic way to let one agent call another today. Patterns in production use:
 
 - **Agent-as-MCP-server:** expose a specialized agent (e.g. an SDK-built reviewer) as an MCP tool that Claude Code calls like any other tool. The official `mcp-server-dev` plugin scaffolds servers.
-- **Channels (2.1.x):** an MCP server can push events *into* a Claude Code session (Telegram/Discord/webhooks), so external systems — including other agents — can wake and message your session. Gated by `channelsEnabled` for orgs.
+- **Channels (research preview):** an MCP server shipped as a plugin can push events *into* a running Claude Code session (Telegram/Discord/iMessage, webhooks), so external systems — including other agents — can wake and message your session. Setup and org controls: [Chapter 17](17-cloud-sessions-routines.md).
 - **Shared external state:** multiple agents coordinating through an issue tracker, task queue, or database that all of them reach via the same MCP server — crude but robust, and the pattern behind most "agent swarm" products.
 
 ### A2A (Agent2Agent protocol)
 
-For **cross-vendor** agent-to-agent communication, the Linux Foundation's **A2A protocol** (donated by Google in 2025) is the emerging standard: v1.0 stable landed March 2026 (v1.0.0 released 2026-03-12) with signed Agent Cards, 150+ member organizations, SDKs in Python/JS/Java/Go/.NET, and support in Microsoft Copilot Studio, Azure AI Foundry, and Amazon Bedrock AgentCore. The accepted framing: **MCP connects agents to tools; A2A connects agents to agents** — production stacks run both.
+For **cross-vendor** agent-to-agent communication, the **A2A protocol** (donated by Google to the Linux Foundation in 2025; hosted by the Agentic AI Foundation since August 2026, alongside MCP and AGENTS.md) is the emerging standard: latest release v1.0.1 (2026-05-28), backed by 150+ organizations, SDKs in Python/JS/Java/Go/.NET. The accepted framing: **MCP connects agents to tools; A2A connects agents to agents** — production stacks run both.
 
-Anthropic has not (as of July 2026) shipped native A2A support in Claude Code; its native answer is agent teams + the Agent SDK. If you need Claude agents in an A2A mesh, wrap an Agent SDK service with an A2A server library.
+Anthropic has not (as of October 2026) shipped native A2A support in Claude Code — neither the docs nor the changelog mention it; its native answer is agent teams, cross-session messaging, and the Agent SDK. If you need Claude agents in an A2A mesh, wrap an Agent SDK service with an A2A server library.
 
 ### Community orchestrators
 
-- **ruflo** (formerly `claude-flow`, repo renamed to [`ruvnet/ruflo`](https://github.com/ruvnet/ruflo); ~63k stars, active) — "agent meta-harness" for swarm-style orchestration across Claude Code, Codex, and others, with adaptive memory and RAG. Powerful, but a large third-party dependency — evaluate before adopting; prefer native teams/workflows when they suffice.
-- **ECC** (formerly `everything-claude-code`, renamed to [`affaan-m/ECC`](https://github.com/affaan-m/ECC); ~225k stars, active) — harness optimization system (skills, instincts, memory, security) spanning Claude Code/Codex/Cursor. Cherry-pick components.
+- **ruflo** (formerly `claude-flow`, [`ruvnet/ruflo`](https://github.com/ruvnet/ruflo); third-party, active as of October 2026) — "agent meta-harness" for swarm-style orchestration across Claude Code, Codex, and others. Powerful, but a large dependency — evaluate before adopting; prefer native teams/workflows when they suffice.
+- **ECC** (formerly `everything-claude-code`, [`affaan-m/ECC`](https://github.com/affaan-m/ECC); third-party, active as of October 2026) — harness optimization system (skills, instincts, memory, security) spanning Claude Code/Codex/Cursor. Cherry-pick components.
 
 ### Decision guide
 
 1. All-Claude, one machine, needs discussion between workers → **agent teams**.
 2. All-Claude, big fan-out with a repeatable plan → **dynamic workflow**.
-3. All-Claude, independent tasks → **background agents + worktrees**.
-4. Programmatic/service integration → **Agent SDK** (optionally exposed via MCP).
-5. Cross-vendor mesh → **A2A** for agent↔agent, **MCP** for agent↔tools.
+3. All-Claude, independent tasks → **background sessions + worktrees** (local) or **cloud sessions / Projects** ([Chapter 17](17-cloud-sessions-routines.md)).
+4. Sessions you already run need to share a finding → **cross-session messaging** ([Chapter 17](17-cloud-sessions-routines.md)).
+5. Programmatic/service integration → **Agent SDK** (optionally exposed via MCP), or Managed Agents.
+6. Cross-vendor mesh → **A2A** for agent↔agent, **MCP** for agent↔tools.
 
 ---
 
 **Sources:**
+- [Run agents in parallel (official overview)](https://code.claude.com/docs/en/agents)
 - [Agent teams (official)](https://code.claude.com/docs/en/agent-teams)
 - [Dynamic workflows (official)](https://code.claude.com/docs/en/workflows)
-- [Agent view / background agents (official)](https://code.claude.com/docs/en/agent-view)
+- [Agent view / background sessions (official)](https://code.claude.com/docs/en/agent-view)
 - [Claude Agent SDK (official)](https://code.claude.com/docs/en/agent-sdk/overview)
-- [Claude Code changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) (2.1.154–2.1.220)
-- [Linux Foundation: A2A surpasses 150 organizations](https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year) · [A2A one-year report (AIwire, Apr 2026)](https://www.hpcwire.com/aiwire/2026/04/09/linux-foundation-a2a-protocol-marks-one-year-with-broad-enterprise-and-cloud-adoption/)
+- [Channels (official)](https://code.claude.com/docs/en/channels)
+- [A harness for every task — dynamic workflow patterns (Anthropic blog, June 2026)](https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/)
+- [Claude Code changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) (2.1.221–2.1.303)
+- [A2A releases](https://github.com/a2aproject/A2A/releases) · [A2A joins the Agentic AI Foundation (Aug 2026)](https://aaif.io/blog/a2a-joins-aaif)
 
 **Next:** [Chapter 11: Context Management →](11-context-management.md)
