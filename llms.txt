@@ -1,6 +1,6 @@
 # Claude Code: Complete Configuration Guide
 
-> Tech-stack-agnostic guide for configuring Claude Code from scratch, written to be executed by a Claude agent performing project self-configuration. Every claim verified against official Anthropic docs, the official changelog, and live package registries on 2026-10-19 (Claude Code 2.1.303). Each chapter carries YAML frontmatter with `description`, `read_when`, `verified`, and `claude_code_version`.
+> Tech-stack-agnostic guide for configuring Claude Code from scratch, written to be executed by a Claude agent performing project self-configuration. Every claim verified against official Anthropic docs, the official changelog, and live package registries on 2026-12-02 (Claude Code 2.1.334). Each chapter carries YAML frontmatter with `description`, `read_when`, `verified`, and `claude_code_version`.
 
 Procedure and boundaries for agents: see "For Agents: Self-Configuration Procedure" in the README. Core chapters (1, 2, 4, 7) apply to every project; read the rest only when their condition matches. All files are UTF-8 markdown, under 500 lines, one level deep from this index.
 
@@ -10,22 +10,23 @@ Procedure and boundaries for agents: see "For Agents: Self-Configuration Procedu
 - [Ch. 1 Architecture & File Layout](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/01-architecture.md): extension layers, directory structure, loading precedence — read first
 - [Ch. 2 CLAUDE.md & Memory](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/02-claude-md-memory.md): content rules, templates, imports, native AGENTS.md support, auto memory, /doctor prompt-audit
 - [Ch. 4 Permissions, Modes & Sandboxing](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/04-permissions.md): which mode a session starts in (auto by default), allow/ask/deny syntax and limits, ask checkpoints, auto-mode classifier config, headless flags, sandbox — set before installing anything
-- [Ch. 7 Hooks](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/07-hooks.md): 33 lifecycle events, handler fields, tested ready-to-use config — must-hold rules belong in hooks
+- [Ch. 7 Hooks](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/07-hooks.md): 34 lifecycle events, handler fields, tested ready-to-use config — must-hold rules belong in hooks
 
 ## Conditional (read when the condition matches)
 
-- [Ch. 3 Rules](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/03-rules.md): when standards span several domains or CLAUDE.md outgrows ~60 lines
+- [Ch. 3 Rules](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/03-rules.md): when standards span several domains, CLAUDE.md is growing toward the official 200-line target, or different rules should apply to different paths
 - [Ch. 5 Plugins](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/05-plugins.md): when the language has an LSP plugin or team services have official plugins
-- [Ch. 6 MCP Servers](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/06-mcp.md): when external services are needed beyond plugins (databases, browsers, trackers)
-- [Ch. 8 Skills & Slash Commands](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/08-skills.md): when repeated procedures are worth encoding as commands
-- [Ch. 9 Subagents](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/09-subagents.md): when delegatable roles fit (review, planning, build fixing)
-- [Ch. 10 Agent Teams, Workflows & Networks](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/10-agent-teams-networks.md): when multi-agent coordination or Agent SDK integration is needed
-- [Ch. 11 Context Management](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/11-context-management.md): when sessions run long or the codebase is large
+- [Ch. 6 MCP Servers](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/06-mcp.md): when external services are needed beyond plugins (databases, browsers, trackers), or an MCP server misbehaves or its tools seem missing
+- [Ch. 8 Skills & Slash Commands](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/08-skills.md): when the same instructions keep being repeated, a CLAUDE.md section has grown into a procedure, or you need the bundled-skill or SKILL.md field reference
+- [Ch. 9 Subagents](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/09-subagents.md): when delegatable roles fit (review, planning, build fixing), heavy exploration or log-reading floods the main context, or you need the subagent field reference or are troubleshooting unused agents
+- [Ch. 10 Agent Teams, Workflows & Networks](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/10-agent-teams-networks.md): when a task needs more agents than one conversation can coordinate, Agent SDK integration is needed, or agents must connect across tools or vendors (MCP, A2A)
+- [Ch. 11 Context Management](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/11-context-management.md): when sessions run long, usage and cost climb, or the codebase is large
 - [Ch. 12 Monorepos & Parallel Workflows](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/12-monorepo-parallel.md): when the repo is a monorepo or several sessions run in parallel on one machine (worktrees, background sessions)
 - [Ch. 13 Editors & CI/CD](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/13-editors-cicd.md): when the project has CI (GitHub Actions, GitLab), IDE integration is wanted, or Claude runs unattended in scripts (claude -p --bare)
 - [Ch. 14 Vercel Integration](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/14-vercel.md): only when the project deploys to Vercel
-- [Ch. 16 Project Documentation for Agents](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/16-project-documentation.md): when project knowledge outgrows CLAUDE.md, docs drift from the code, or a doc-maintenance workflow is needed
-- [Ch. 17 Cloud Sessions, Routines & Cross-Session Messaging](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/17-cloud-sessions-routines.md): when work must run unattended, on a schedule, or in the cloud, or when sessions must coordinate across machines (cross-session messaging, channels)
+- [Ch. 16 Project Documentation for Agents](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/16-project-documentation.md): when the project needs docs agents can find and load on demand, project knowledge outgrows CLAUDE.md, docs drift from the code, or a doc-maintenance workflow is being set up
+- [Ch. 17 Cloud Sessions, Scheduled Tasks & Cross-Session Messaging](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/17-cloud-sessions-routines.md): when work must run unattended, on a schedule, or in the cloud, when sessions must coordinate across machines (cross-session messaging, channels), or when a cloud or self-hosted environment must be configured
+- [Ch. 18 Verification & Shipping](https://raw.githubusercontent.com/AlexandrG539/claude-code-setup-guide/main/chapters/18-verification-shipping.md): when Claude opens or maintains pull requests, the project needs review and merge gates, or you are setting up how Claude verifies its own work (verify skill, /ship, /steward, Code Review, Claude Approvals)
 
 ## Reference
 
