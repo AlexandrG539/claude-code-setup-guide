@@ -2,11 +2,11 @@
 description: "Modular rule files in .claude/rules/: path-scoped rules, glob patterns, sharing across projects (user-level rules vs symlinks), and five ready-to-use rule files. Read when a project needs coding standards beyond a minimal CLAUDE.md."
 read_when:
   - "team coding standards span multiple domains (style, testing, security, git)"
-  - "CLAUDE.md is growing past ~60 lines and needs splitting"
+  - "CLAUDE.md is growing toward the official 200-line target and needs splitting"
   - "different rules should apply to different paths"
 topics: [rules, path-scoped-rules, coding-standards, glob-patterns]
-verified: 2026-10-19
-claude_code_version: "2.1.303"
+verified: 2026-12-02
+claude_code_version: "2.1.334"
 ---
 
 # Chapter 3: Rules — Modular Guidelines
@@ -21,9 +21,11 @@ All `.md` files under `.claude/rules/` are discovered recursively, so you can or
 
 | Use CLAUDE.md for | Use Rules for | Use Skills for |
 |-------------------|---------------|----------------|
-| Project overview, tech stack, key commands | Topic-specific guidelines | Multi-step procedures |
+| What the project is, key commands | Topic-specific guidelines | Multi-step procedures |
 | Facts needed every session (<200 lines) | Path-scoped conventions | Reference material needed occasionally |
-| Architecture summary | Team-agreed standards per domain | Workflows triggered with `/<name>` |
+| Gotchas and decisions that aren't in the repo | Team-agreed standards per domain | Workflows triggered with `/<name>` |
+
+Don't describe architecture or file layout in any of the three — "Claude reads the repo itself. Only write down what isn't in there" (official best practices).
 
 ## Path-Scoped Rules
 
@@ -41,7 +43,11 @@ paths:
 - Return proper HTTP status codes
 ```
 
-A path-scoped rule loads when Claude uses the **Read, Write, or Edit** tool on a matching file, or views one with a single-file Bash command that counts as a read (`cat`, `head`, `tail`, `sed -n`, `grep`) — not on every tool use. (Write/Edit triggers since 2.1.288, Bash views since 2.1.293; before that only Read triggered them.) Matching also works through a symlinked checkout path. Glob patterns support brace expansion:
+A path-scoped rule loads when Claude uses the **Read, Write, or Edit** tool on a matching file, or views one with a single-file Bash command that counts as a read (`cat`, `nl`, `bat`, `batcat`, `head`, `tail`, `sed -n 'X,Yp'`, `grep`, `egrep`, `fgrep`, `rg`, each on one file with no pipes or redirects) — not on every tool use. Matching also works through a symlinked checkout path.
+
+**What patterns are relative to:** for a project rule, the directory that contains the rule's `.claude` folder; for a user-level rule (`~/.claude/rules/`), the session's primary working directory. To have path-scoped rules load for files in a sibling git worktree, start Claude Code in that worktree or move the session there with `/cd`.
+
+Glob patterns support brace expansion:
 
 ```yaml
 paths:
@@ -53,13 +59,16 @@ paths:
 |---------|---------|
 | `**/*.ts` | All TypeScript files in any directory |
 | `src/**/*` | All files under `src/` |
-| `*.md` | Markdown files in the project root |
+| `*.md` | `.md` files anywhere under the base directory |
+| `/*.md` | `.md` files directly in the base directory, not in subfolders |
 
-Frontmatter facts: `paths` is the **only** field Claude Code reads (a YAML list or a comma-separated string); any other field is ignored. If the YAML doesn't parse, the frontmatter is ignored and the rule loads as unscoped — check with `claude --debug`. A rule's whole `paths` list shares a budget of 1,000 expanded patterns / 4 MiB (brace groups multiply); a `[` that isn't a bracket expression must be escaped (`photos \[2024/**`).
+Frontmatter facts: `paths` is the **only** field Claude Code reads (a YAML list or a comma-separated string); any other field is ignored. If the YAML doesn't parse, the frontmatter is ignored and the rule loads as unscoped — check with `claude --debug`. A rule's whole `paths` list shares a budget of 1,000 expanded patterns / 4 MiB (brace groups multiply); a pattern with a `[` that can't be read as a bracket expression is invalid and matches nothing (the rule's other patterns keep working) — to match a literal `[`, escape it inside single quotes: `'photos \[2024/**'`.
+
+**Size limit (2.1.309+):** a path-scoped rule, like any instruction file that loads on demand, is truncated past a per-file limit — 40,000 characters with a 200K context window; with a 1M window, 200,000 on Opus 4.6 and Sonnet 4.6 and 150,000 on later models. Claude receives only the start plus a note to read the rest, so keep each rule file well under it.
 
 ## Sharing Rules Across Projects
 
-**Default — user-level rules.** Personal rules in `~/.claude/rules/` apply to every project on your machine and load before project rules. Neither set overrides the other: if a user rule and a project rule conflict, Claude may follow either one, so keep them consistent. For team-shared standards, commit the rule files (or ship them as a [plugin](05-plugins.md)).
+**Default — user-level rules.** Personal rules in `~/.claude/rules/` apply to every project on your machine and load before project rules. Neither set overrides the other: if a user rule and a project rule conflict, Claude may follow either one, so keep them consistent. For team-shared standards, commit the rule files. A [plugin](05-plugins.md) can't carry rule files — to distribute instructions through a plugin, write them as a skill.
 
 **Escape hatch — symlinks.** `.claude/rules/` supports symlinks (circular links are handled), but a link whose target is **outside the working directory** is treated like an external import: the linked rules don't load until you approve external imports for the project (a one-time dialog at the start of an interactive session), and after approval **only rules without `paths` load** — path-scoped rules can't be shared this way. Links to network paths (`\\server\share`, `/net/...`) are never followed.
 
@@ -102,7 +111,8 @@ ln -s ~/company-standards/security.md .claude/rules/security.md
 - Use factories/fixtures for test data — not inline literals
 - Colocate tests with source: `foo.ts` > `foo.test.ts`
 - Every new feature/endpoint needs at least one test
-- IMPORTANT: Run the specific test file, not the full suite
+- Run the specific test file, not the full suite
+- Flaky tests: don't skip them, add sleeps, or retry until green — find the root cause, or delete the test and write down why
 ```
 
 ### `.claude/rules/security.md`
@@ -136,14 +146,16 @@ ln -s ~/company-standards/security.md .claude/rules/security.md
 
 ### `.claude/rules/agent-delegation.md`
 
+The `build-fixer` and `planner` agents named below are the [Chapter 9](09-subagents.md) templates — install them first, or delete those lines.
+
 ```markdown
 # Agent Delegation Rules
 
 When to delegate:
-- Security-sensitive changes: run /security-review before the PR, and the
-  security-reviewer agent for anything touching auth, payments, or secrets
-- Completed features: run /code-review (or the code-reviewer agent for
-  project-specific criteria) before opening a PR
+- Security-sensitive changes (auth, payments, secrets): run /security-review
+  before the PR
+- Completed features: run /code-review on the branch before pushing (it
+  reports bugs and CLAUDE.md violations; /simplify is the cleanup pass)
 - Build or type errors: delegate to the build-fixer agent
 - Features touching 3+ files: plan first (plan mode or the planner agent)
 
@@ -153,11 +165,13 @@ When NOT to delegate:
 - Configuration changes
 ```
 
-Remember: rules shape behavior but don't enforce it. Pair a "never force-push" rule with a [hook](07-hooks.md) or a [permission deny rule](04-permissions.md) for actual enforcement — and note that the auto-mode classifier reads your CLAUDE.md too, so the same sentence steers both Claude and the classifier.
+Remember: rules shape behavior but don't enforce it. Pair a "never force-push" rule with a [hook](07-hooks.md) or a [permission deny rule](04-permissions.md) for actual enforcement — and note that the auto-mode classifier reads your CLAUDE.md too, so the same sentence steers both Claude and the classifier. Don't reach for `IMPORTANT` or capitals when a rule gets missed: current models follow a plainly worded line, and emphasis "mostly makes Claude over-apply the rule" (official best practices) — a rule that can't bend becomes a hook or a deny rule.
 
 ---
 
 **Sources (official):**
-- [Memory — organize rules with .claude/rules/](https://code.claude.com/docs/en/memory#organize-rules-with-claude%2Frules%2F)
+- [Memory — organize rules with .claude/rules/, path-specific rules, per-file size limit](https://code.claude.com/docs/en/memory#organize-rules-with-claude%2Frules%2F)
+- [Tools reference — Bash commands that count as a read](https://code.claude.com/docs/en/tools-reference)
+- [Best practices — what you can stop doing](https://code.claude.com/docs/en/best-practices)
 
 **Next:** [Chapter 4: Permissions →](04-permissions.md)
